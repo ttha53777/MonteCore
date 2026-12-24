@@ -1,8 +1,8 @@
 package io.github.ttha53777.montecore.benchmarks;
 
-import io.github.ttha53777.montecore.engine.montecarlo.BlockResult;
-import io.github.ttha53777.montecore.engine.montecarlo.BlockSimulator;
-import io.github.ttha53777.montecore.engine.montecarlo.SimulationJob;
+import io.github.ttha53777.montecore.engine.simulation.BlockResult;
+import io.github.ttha53777.montecore.engine.simulation.BlockSimulator;
+import io.github.ttha53777.montecore.engine.simulation.SimulationJob;
 import java.util.concurrent.TimeUnit;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;

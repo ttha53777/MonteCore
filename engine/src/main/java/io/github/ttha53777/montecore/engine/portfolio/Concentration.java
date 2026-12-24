@@ -2,7 +2,7 @@ package io.github.ttha53777.montecore.engine.portfolio;
 
 /**
  * How unevenly a portfolio's money is spread, ignoring how its assets move together. See risk
- * contributions in the {@code montecarlo} package to find risk that is concentrated even though the
+ * contributions in the {@code simulation} package to find risk that is concentrated even though the
  * money is not.
  *
  * <p>Weights are shares of gross market value, so a short position counts as much as a long one.

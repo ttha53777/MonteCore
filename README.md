@@ -20,7 +20,8 @@ not distributed yet, and its API will change.
 | Multi-threaded Monte Carlo value at risk (VaR) and expected shortfall, with sampling error | Implemented |
 | Concentration, and each position's contribution to expected shortfall | Implemented |
 | Stress tests with user-defined price shocks | Implemented |
-| Local datasets and historical simulation | [Next milestone](docs/roadmap.md#phase-2-risk-analysis-and-baseline) |
+| Historical simulation, and loading of prices from CSV files | Implemented |
+| Estimating volatility and correlation from prices | [Next milestone](docs/roadmap.md#phase-2-risk-analysis-and-baseline) |
 | Distributed execution, failure recovery, and scheduling | Planned |
 
 [Benchmarks](docs/benchmarks.md) can be reproduced with one command. The figures so far are provisional.
@@ -45,8 +46,10 @@ This portfolio holds four assets worth 25,000 each. The first three tend to fall
 fourth is a low-risk asset.
 
 ```java
+List<String> assets = List.of("TECH_A", "TECH_B", "TECH_C", "BOND");
 GbmModel model =
     new GbmModel(
+        assets,
         new double[] {0.08, 0.08, 0.08, 0.03}, // expected annual growth
         new double[] {0.35, 0.35, 0.35, 0.05}, // annual volatility
         new double[][] { // correlation
@@ -55,7 +58,8 @@ GbmModel model =
           {0.8, 0.8, 1, 0},
           {0, 0, 0, 1}
         });
-Portfolio portfolio = new Portfolio(25_000, 25_000, 25_000, 25_000);
+Portfolio portfolio =
+    new Portfolio(assets.stream().map(asset -> new Position(asset, 25_000)).toList());
 // 10 trading days, 99% confidence, seed 1, 1 million paths in blocks of 10,000
 SimulationJob job = new SimulationJob(model, portfolio, 10.0 / 252, 0.99, 1, 1_000_000, 10_000);
 
@@ -65,7 +69,8 @@ System.out.println(Concentration.of(portfolio));
 System.out.println(result.risk());
 result.contributions().forEach(System.out::println);
 
-StressScenario crash = new StressScenario("Equities -30%", -0.3, -0.3, -0.3, 0);
+StressScenario crash =
+    new StressScenario("Tech -30%", Map.of("TECH_A", -0.3, "TECH_B", -0.3, "TECH_C", -0.3));
 System.out.println(crash.applyTo(portfolio));
 ```
 
@@ -77,6 +82,21 @@ three.
 VaR comes with a 95% confidence interval, and expected shortfall with its standard error. The model is
 correlated geometric Brownian motion, which understates extreme losses. See
 [model limitations](docs/architecture.md#model-limitations).
+
+### Historical simulation
+
+The same portfolio can be measured against past prices instead of a model:
+
+```java
+PriceHistory history = PriceCsv.read(Path.of("datasets/synthetic-prices.csv"));
+SimulationResult historical = HistoricalSimulation.run(portfolio, history, 0.99);
+
+System.out.println(historical.risk());
+```
+
+This gives the risk over one day, because the file has daily prices. The included dataset is
+[synthetic](datasets/generate_synthetic_prices.py) and contains no real market data. The file format is
+described in [`PriceCsv`](data/src/main/java/io/github/ttha53777/montecore/data/PriceCsv.java).
 
 ## Design
 

@@ -1,6 +1,6 @@
 # Architecture
 
-This is a preliminary design. The `engine` module exists and runs jobs on one machine. The distributed
+This is a preliminary design. Jobs run on one machine. The distributed
 parts describe intent and may change as they are built and measured.
 
 ## The governing invariant
@@ -24,7 +24,9 @@ The guarantee applies within one MonteCore version. A release may change results
 
 | Module | Responsibility | State |
 |---|---|---|
-| `engine` | Models, simulation, risk measures. Pure functions of their inputs | Monte Carlo VaR and expected shortfall |
+| `engine` | Models, simulation, risk measures. Pure functions of their inputs | Exists |
+| `data` | Reads local files into the engine's types | Exists |
+| `benchmarks` | JMH benchmarks. Development only | Exists |
 | `protocol` | Protobuf messages and generated gRPC code | Planned |
 | `coordinator` | Job state, block leases, and result merging | Planned |
 | `worker` | Requests blocks, runs `engine`, and returns results | Planned |
@@ -104,6 +106,18 @@ confidence it costs about 2% of the original processor time, on one thread.
 Paths with equal losses can have different contributions, so ties are broken by path index. Otherwise
 the result would depend on the order in which blocks finish.
 
+### Assets are matched by name
+
+Positions, models, scenarios, and price histories all name their assets. A price history may contain more
+assets than the portfolio, and the right columns are selected by name. A portfolio and a model must list
+the same assets in the same order, because the order decides which random numbers each asset receives.
+Mismatches are errors, never ignored.
+
+### Missing prices are errors
+
+The CSV reader does not fill gaps. Repeating the previous price would invent a day without risk, and
+dropping the day would hide a real move. Whoever prepares the data must decide.
+
 ### Pull-based leases
 
 Workers request blocks when they have capacity, and each lease expires if it is not completed. Fast
@@ -128,10 +142,16 @@ overhead of distribution itself.
 
 ## Model limitations
 
-The first model will be correlated geometric Brownian motion because it has closed-form results to
-test against, not because it describes markets well. It understates extreme losses and assumes that
-volatility and correlation are constant. Historical simulation and heavier-tailed models are planned
-for that reason. Reports must state the model used and the sampling error of the estimate.
+The simulation model is correlated geometric Brownian motion, chosen because it has closed-form results
+to test against, not because it describes markets well. It understates extreme losses and assumes that
+volatility and correlation are constant. Historical simulation is available for that reason, and
+heavier-tailed models are planned. Reports must state the model used and the sampling error of the
+estimate.
+
+Historical simulation applies past price changes to today's portfolio and assumes no distribution. It
+cannot produce a loss from a move worse than any in the history. It needs a long history: 99% confidence
+requires about 560 periods before a confidence interval can be given. That interval treats periods as
+independent, so it is too narrow when volatility comes in spells.
 
 Stress scenarios apply exactly the price changes they are given. They do not estimate how likely a move
 is, or how it would spread: if only equities are shocked, every other asset is assumed to stay still.
