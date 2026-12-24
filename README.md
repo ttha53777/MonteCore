@@ -21,7 +21,7 @@ not distributed yet, and its API will change.
 | Concentration, historical simulation, and stress tests | [Next milestone](docs/roadmap.md#phase-2-risk-analysis-and-baseline) |
 | Distributed execution, failure recovery, and scheduling | Planned |
 
-No performance figures are published because nothing has been benchmarked.
+[Benchmarks](docs/benchmarks.md) can be reproduced with one command. The figures so far are provisional.
 
 ## Build
 
