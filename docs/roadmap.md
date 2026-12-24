@@ -30,8 +30,12 @@ Exit criteria:
 
 ## Phase 2: Risk analysis and baseline
 
-**This is the next milestone.** Concentration measures, stress scenarios, historical simulation, and loading of local datasets. JMH
-benchmarks establish the single-node baseline.
+**In progress.** Benchmarks run and have a [provisional baseline](benchmarks.md). Remaining work, in order:
+
+1. Remove the two bottlenecks the benchmarks found, then record a baseline on a quiet machine.
+2. Concentration measures and each asset's contribution to expected shortfall.
+3. Stress scenarios.
+4. Loading of local datasets, and historical simulation.
 
 Exit criteria:
 
