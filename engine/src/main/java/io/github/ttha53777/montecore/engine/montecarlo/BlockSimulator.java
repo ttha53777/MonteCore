@@ -26,13 +26,14 @@ public final class BlockSimulator {
     double[] means = model.meanLogReturns(job.horizonYears());
     double[] deviations = model.logReturnDeviations(job.horizonYears());
     RandomStream random = new RandomStream(job.seed(), ASSET_RETURNS_STREAM);
+    double[] normals = new double[model.assetCount()];
     double[] shocks = new double[model.assetCount()];
     double[] losses = new double[job.pathsInBlock(block)];
     long firstPath = job.firstPath(block);
 
     for (int i = 0; i < losses.length; i++) {
-      random.fillNormals(firstPath + i, shocks);
-      model.correlation().correlate(shocks);
+      random.fillNormals(firstPath + i, normals);
+      model.correlation().correlate(normals, shocks);
       double loss = 0;
       for (int asset = 0; asset < shocks.length; asset++) {
         // StrictMath, because Math.expm1 may differ between platforms.

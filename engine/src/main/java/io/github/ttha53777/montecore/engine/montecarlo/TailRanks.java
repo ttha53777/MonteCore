@@ -16,7 +16,8 @@ record TailRanks(double tailPaths, int wholeTailPaths, int upper, int lower) {
   /** Two-sided 95% quantile of the standard normal distribution. */
   private static final double Z_95 = 1.959963984540054;
 
-  private static final int MAX_KEPT_LOSSES = Integer.MAX_VALUE - 8;
+  /** Half the largest array, because {@link RiskAggregator} buffers up to twice this many. */
+  private static final int MAX_KEPT_LOSSES = (Integer.MAX_VALUE - 8) / 2;
 
   static TailRanks of(long pathCount, double confidence) {
     // Decimal arithmetic, because in binary 1 - 0.99 is slightly off and can shift a rank by one.

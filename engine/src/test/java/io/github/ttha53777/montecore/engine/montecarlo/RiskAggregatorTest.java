@@ -3,8 +3,15 @@ package io.github.ttha53777.montecore.engine.montecarlo;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Random;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class RiskAggregatorTest {
 
@@ -26,6 +33,43 @@ class RiskAggregatorTest {
     assertEquals(88, report.valueAtRiskLower());
     assertEquals(102, report.valueAtRiskUpper());
     assertEquals(1052.5 / 10.5, report.expectedShortfall(), 1e-12);
+  }
+
+  /**
+   * Uses many repeated values and both signed zeros, so that a mistake in discarding losses, or in
+   * handling ties, changes the result.
+   */
+  @ParameterizedTest
+  @ValueSource(ints = {1, 7, 100, 5000})
+  void keepsTheSameLossesAsSortingThemAll(int blockSize) {
+    SimulationJob job = job(5000, blockSize);
+    Random random = new Random(1);
+    double[] values = {-1, -0.0, 0.0, 1};
+    double[] all =
+        random.ints(5000, 0, 1000).mapToDouble(i -> i < 800 ? -2 : values[i % 4]).toArray();
+    List<BlockResult> blocks = new ArrayList<>();
+    for (int block = 0; block < job.blockCount(); block++) {
+      int first = block * blockSize;
+      double[] losses = Arrays.copyOfRange(all, first, Math.min(all.length, first + blockSize));
+      Arrays.sort(losses);
+      blocks.add(new BlockResult(block, losses));
+    }
+    Arrays.sort(all);
+
+    for (int order = 0; order < 20; order++) {
+      Collections.shuffle(blocks, random);
+      RiskAggregator aggregator = new RiskAggregator(job);
+      blocks.forEach(aggregator::add);
+      RiskReport report = aggregator.report();
+
+      TailRanks ranks = job.tailRanks();
+      // assertEquals distinguishes 0.0 from -0.0.
+      assertEquals(all[all.length - ranks.valueAtRisk()], report.valueAtRisk());
+      assertEquals(all[all.length - ranks.lower()], report.valueAtRiskLower());
+      assertEquals(all[all.length - ranks.upper()], report.valueAtRiskUpper());
+      assertEquals(
+          Arrays.stream(all, all.length - 500, all.length).sum() / 500, report.expectedShortfall());
+    }
   }
 
   @Test

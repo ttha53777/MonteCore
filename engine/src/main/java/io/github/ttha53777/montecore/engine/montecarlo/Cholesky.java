@@ -1,12 +1,15 @@
 package io.github.ttha53777.montecore.engine.montecarlo;
 
+import java.util.Arrays;
+
 /** Lower-triangular factor of a correlation matrix, used to correlate independent normals. */
 final class Cholesky {
 
-  private final double[][] lower;
+  /** Entry {@code [c][i]} is the factor's entry at row {@code c + i}, column {@code c}. */
+  private final double[][] columns;
 
-  private Cholesky(double[][] lower) {
-    this.lower = lower;
+  private Cholesky(double[][] columns) {
+    this.columns = columns;
   }
 
   /**
@@ -39,7 +42,7 @@ final class Cholesky {
         }
       }
     }
-    return new Cholesky(lower);
+    return new Cholesky(toColumns(lower));
   }
 
   private static void validate(double[][] matrix) {
@@ -82,15 +85,31 @@ final class Cholesky {
     }
   }
 
-  /** Replaces independent standard normals with correlated ones. */
-  void correlate(double[] normals) {
-    // Working from the last row up means each row still sees its original inputs.
-    for (int row = lower.length - 1; row >= 0; row--) {
-      double sum = 0;
-      for (int column = 0; column <= row; column++) {
-        sum += lower[row][column] * normals[column];
+  private static double[][] toColumns(double[][] lower) {
+    double[][] columns = new double[lower.length][];
+    for (int column = 0; column < columns.length; column++) {
+      columns[column] = new double[lower.length - column];
+      for (int i = 0; i < columns[column].length; i++) {
+        columns[column][i] = lower[column + i][column];
       }
-      normals[row] = sum;
+    }
+    return columns;
+  }
+
+  /**
+   * Turns independent standard normals into correlated ones.
+   *
+   * <p>Works a column at a time, which the JVM can vectorize. Each output still adds its terms in
+   * column order, so the result is bit-identical to multiplying row by row.
+   */
+  void correlate(double[] independent, double[] correlated) {
+    Arrays.fill(correlated, 0);
+    for (int column = 0; column < columns.length; column++) {
+      double[] factors = columns[column];
+      double normal = independent[column];
+      for (int i = 0; i < factors.length; i++) {
+        correlated[column + i] += factors[i] * normal;
+      }
     }
   }
 }

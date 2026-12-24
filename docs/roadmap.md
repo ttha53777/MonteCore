@@ -32,7 +32,7 @@ Exit criteria:
 
 **In progress.** Benchmarks run and have a [provisional baseline](benchmarks.md). Remaining work, in order:
 
-1. Remove the two bottlenecks the benchmarks found, then record a baseline on a quiet machine.
+1. Record a baseline on a quiet machine, including x86-64.
 2. Concentration measures and each asset's contribution to expected shortfall.
 3. Stress scenarios.
 4. Loading of local datasets, and historical simulation.
