@@ -202,7 +202,18 @@ If a worker is lost, others repeat its work. Every machine must have the same ve
 reach the address can read the portfolio and send false results.
 
 Most jobs do not need it. One million simple paths take well under a second on one machine, and a cluster would be
-slower. No speedup has been measured on real machines yet.
+slower: on one laptop, distribution [added about 0.4 seconds](docs/benchmarks.md#cost-of-distribution). No
+speedup has been measured on real machines yet.
+
+### Test a cluster with Docker
+
+This starts a coordinator and three workers in containers, kills a worker partway through a job, and checks that
+every result is still bit-identical. CI runs it on x86-64 and ARM64.
+
+```sh
+./gradlew installDist
+cluster/test.sh
+```
 
 ## Design
 

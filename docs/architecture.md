@@ -30,6 +30,7 @@ The guarantee applies within one MonteCore version. A release may change results
 | `protocol` | Protobuf messages, and their conversion to and from the engine's types |
 | `coordinator` | Hands out blocks and merges their results |
 | `worker` | Requests blocks, runs `engine`, and returns results |
+| `cluster` | Checks a Docker cluster against known results. Development only |
 
 `engine` performs no I/O, reads no clock, and has no runtime dependencies. gRPC types stay out of it,
 so the financial code can be tested, benchmarked, and embedded without a cluster. A module is added

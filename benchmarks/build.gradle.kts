@@ -5,7 +5,9 @@ plugins {
 description = "JMH benchmarks. Development only; nothing depends on this module."
 
 dependencies {
+    implementation(project(":coordinator"))
     implementation(project(":engine"))
+    implementation(project(":worker"))
     implementation(libs.jmh.core)
     annotationProcessor(libs.jmh.generator)
 }

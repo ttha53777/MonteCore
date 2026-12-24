@@ -1,0 +1,4 @@
+# Send only the built programs to Docker.
+*
+!cluster/build/install
+!worker/build/install
