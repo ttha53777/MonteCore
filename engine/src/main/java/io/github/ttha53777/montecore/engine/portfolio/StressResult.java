@@ -9,4 +9,4 @@ import java.util.List;
  * @param loss the whole portfolio's loss
  * @param positionLosses each position's loss, in the portfolio's order
  */
-public record StressResult(String scenario, double loss, List<Double> positionLosses) {}
+public record StressResult(String scenario, double loss, List<PositionLoss> positionLosses) {}

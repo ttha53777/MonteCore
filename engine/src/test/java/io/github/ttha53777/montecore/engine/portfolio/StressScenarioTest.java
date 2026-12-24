@@ -2,58 +2,76 @@ package io.github.ttha53777.montecore.engine.portfolio;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class StressScenarioTest {
 
-  /**
-   * Worked by hand, with returns that are exact in binary: the short position gains as prices fall.
-   */
+  private static final Portfolio PORTFOLIO =
+      new Portfolio(
+          List.of(
+              new Position("STOCK", 1000), new Position("SHORT", -300), new Position("CASH", 400)));
+
+  /** Worked by hand, with returns that are exact in binary. The short position gains. */
   @Test
-  void computesTheLossOfEachPosition() {
-    StressScenario scenario = new StressScenario("Crash", -0.25, -0.5, 0.125, 0);
+  void computesTheLossOfEachPositionAndLeavesOthersUnchanged() {
+    StressScenario scenario = new StressScenario("Crash", Map.of("SHORT", -0.5, "STOCK", -0.25));
 
-    StressResult result = scenario.applyTo(new Portfolio(1000, -300, 200, 400));
-
-    assertEquals(new StressResult("Crash", 75, List.of(250.0, -150.0, -25.0, 0.0)), result);
+    assertEquals(
+        new StressResult(
+            "Crash",
+            100,
+            List.of(
+                new PositionLoss("STOCK", 250),
+                new PositionLoss("SHORT", -150),
+                new PositionLoss("CASH", 0))),
+        scenario.applyTo(PORTFOLIO));
   }
 
   @Test
   void aTotalCollapseLosesTheWholeLongPosition() {
-    assertEquals(500, new StressScenario("Default", -1).applyTo(new Portfolio(500)).loss());
+    assertEquals(
+        1000, new StressScenario("Default", Map.of("STOCK", -1.0)).applyTo(PORTFOLIO).loss());
   }
 
   @ParameterizedTest
   @ValueSource(doubles = {-1.01, -30, Double.NaN, Double.POSITIVE_INFINITY})
   void rejectsImpossibleReturns(double value) {
-    assertThrows(IllegalArgumentException.class, () -> new StressScenario("Bad", 0, value));
+    Map<String, Double> returns = Map.of("STOCK", value);
+
+    assertThrows(IllegalArgumentException.class, () -> new StressScenario("Bad", returns));
   }
 
   @Test
-  void rejectsPortfoliosOfAnotherSize() {
-    StressScenario scenario = new StressScenario("Crash", -0.25, -0.5);
+  void rejectsAssetsThatThePortfolioDoesNotHold() {
+    StressScenario misspelled = new StressScenario("Crash", Map.of("STOKC", -0.3));
 
-    assertThrows(IllegalArgumentException.class, () -> scenario.applyTo(new Portfolio(1000)));
+    String message =
+        assertThrows(IllegalArgumentException.class, () -> misspelled.applyTo(PORTFOLIO))
+            .getMessage();
+    assertTrue(message.contains("STOKC"), message);
   }
 
   @Test
   void rejectsLossesThatOverflow() {
-    StressScenario scenario = new StressScenario("Spike", 10);
+    Portfolio huge = new Portfolio(List.of(new Position("STOCK", Double.MAX_VALUE)));
+    StressScenario scenario = new StressScenario("Spike", Map.of("STOCK", 10.0));
 
-    assertThrows(
-        ArithmeticException.class, () -> scenario.applyTo(new Portfolio(Double.MAX_VALUE)));
+    assertThrows(ArithmeticException.class, () -> scenario.applyTo(huge));
   }
 
   @Test
   void isNotAffectedByLaterChangesToTheInput() {
-    double[] returns = {-0.5};
+    Map<String, Double> returns = new HashMap<>(Map.of("STOCK", -0.5));
     StressScenario scenario = new StressScenario("Crash", returns);
-    returns[0] = 0;
+    returns.put("STOCK", 0.0);
 
-    assertEquals(50, scenario.applyTo(new Portfolio(100)).loss());
+    assertEquals(500, scenario.applyTo(PORTFOLIO).loss());
   }
 }
