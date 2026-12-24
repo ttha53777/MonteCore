@@ -1,0 +1,78 @@
+# Roadmap
+
+Each phase ends when its exit criteria are met. There are no dates.
+
+## Phase 0: Foundation
+
+Build, formatting, static analysis, CI on two architectures, and a verified random number generator.
+
+## Phase 1: Single-node Monte Carlo
+
+**Implemented.** Compute VaR and expected shortfall for a portfolio of linear positions
+under correlated geometric Brownian motion, on one machine.
+
+Work, in order:
+
+1. Map (seed, path, draw) to a uniform `double` strictly between 0 and 1.
+2. Convert uniforms to normals with an inverse normal CDF. Unlike rejection methods, it uses exactly
+   one draw per normal, which keeps draw positions fixed.
+3. Correlate normals with a Cholesky factor, rejecting invalid matrices with a clear error.
+4. Simulate one block of paths as a pure function.
+5. Merge blocks into VaR and expected shortfall, with the sampling error of each.
+6. Run blocks on a local thread pool.
+
+Exit criteria:
+
+- Results are bit-identical with 1, 2, and 8 threads, and when blocks finish in shuffled order.
+- One golden result, committed to the repository, matches on x86-64 and ARM64.
+- Single-asset VaR agrees with the closed-form lognormal result within a tolerance derived from its
+  standard error.
+
+## Phase 2: Risk analysis and baseline
+
+**Nearly complete.** Concentration measures, contributions to expected shortfall, stress scenarios,
+historical simulation, model estimation, and options are implemented. Benchmarks have a
+[provisional baseline](benchmarks.md). What remains is a baseline from a quiet machine, including x86-64.
+
+Exit criteria:
+
+- Each measure is tested against an independently calculated example.
+- Benchmarks are reproducible with one command, and results record the hardware and JVM.
+
+## Phase 3: Distributed execution
+
+Before this phase starts, the engine needs a workload that is expensive enough to benefit. Today's positions
+run quickly on one machine. The [options design](design/options.md) has two steps. Both are
+implemented. [Measurements](design/options.md#gate-result) show that one machine still handles 50 worst-of
+options in seconds at ordinary precision, and in minutes at one million paths. Whether that justifies this
+phase is an open decision.
+
+The `protocol`, `coordinator`, and `worker` modules, with gRPC communication, pull-based leases, and a
+Docker Compose cluster.
+
+Exit criteria:
+
+- A cluster returns exactly the bits that the single-node engine returns for the same job.
+- Cluster performance is reported against the Phase 2 baseline, including where distribution loses.
+
+## Phase 4: Failure recovery
+
+Lease expiry, retries, duplicate detection, and coordinator restart from a durable log.
+
+Exit criteria:
+
+- Automated tests kill, pause, and partition workers mid-job, and the result does not change by a bit.
+- A coordinator killed mid-job resumes without repeating blocks it recorded as complete.
+
+## Phase 5: Scheduling and scale
+
+Scheduling for blocks of unequal cost, competing jobs, and slow workers. This comes last because equal
+blocks need only a queue, and a better policy must be shown to beat one.
+
+Exit criteria:
+
+- Each policy is compared with the queue on a published workload, and is kept only if it wins.
+
+## Out of scope
+
+A graphical interface, brokerage integrations, trade execution, and AI features.

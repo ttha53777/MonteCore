@@ -1,0 +1,199 @@
+# MonteCore
+
+[![CI](https://github.com/ttha53777/MonteCore/actions/workflows/ci.yml/badge.svg)](https://github.com/ttha53777/MonteCore/actions/workflows/ci.yml)
+
+MonteCore is a distributed engine for computing investment portfolio risk. It is being built to
+find hidden asset concentration, measure exposure to market shocks, and estimate the range of
+possible outcomes with large Monte Carlo simulations.
+
+Its central requirement is reproducibility: the same job must produce **bit-identical results**
+whether it runs on one thread or many machines, on x86-64 or ARM64, with or without worker failures.
+
+## Status
+
+**Early development.** MonteCore can estimate portfolio risk on one machine, as a Java library. It is
+not distributed yet, and its API will change.
+
+| Capability | State |
+|---|---|
+| Counter-based random number generator (Philox4x64-10), checked against published vectors | Implemented |
+| Multi-threaded Monte Carlo value at risk (VaR) and expected shortfall, with sampling error | Implemented |
+| Concentration, and each position's contribution to expected shortfall | Implemented |
+| Stress tests with user-defined price shocks | Implemented |
+| Historical simulation, and loading of prices from CSV files | Implemented |
+| Estimating volatility and correlation from prices | Implemented |
+| European options, in every risk measure above | Implemented |
+| Options on the worst performer of several assets, priced by simulation | Implemented |
+| Distributed execution, failure recovery, and scheduling | Planned |
+
+[Benchmarks](docs/benchmarks.md) can be reproduced with one command. The figures so far are provisional.
+
+## Build
+
+You need Git and JDK 17 or later to start Gradle. The build compiles and tests with Java 21, and
+downloads it if it is not installed.
+
+```sh
+git clone https://github.com/ttha53777/MonteCore.git
+cd MonteCore
+./gradlew build
+```
+
+`build` compiles with Error Prone, checks formatting, and runs the tests. To fix formatting, run
+`./gradlew spotlessApply`.
+
+## Example
+
+This portfolio holds four assets worth 25,000 each. The first three tend to fall together, and the
+fourth is a low-risk asset.
+
+```java
+List<String> assets = List.of("TECH_A", "TECH_B", "TECH_C", "BOND");
+GbmModel model =
+    new GbmModel(
+        assets,
+        new double[] {0.08, 0.08, 0.08, 0.03}, // expected annual growth
+        new double[] {0.35, 0.35, 0.35, 0.05}, // annual volatility
+        new double[][] { // correlation
+          {1, 0.8, 0.8, 0},
+          {0.8, 1, 0.8, 0},
+          {0.8, 0.8, 1, 0},
+          {0, 0, 0, 1}
+        });
+Portfolio portfolio =
+    new Portfolio(assets.stream().map(asset -> new LinearPosition(asset, 25_000)).toList());
+// 10 trading days, 99% confidence, seed 1, 1 million paths in blocks of 10,000
+SimulationJob job = new SimulationJob(model, portfolio, 10.0 / 252, 0.99, 1, 1_000_000, 10_000);
+
+SimulationResult result = LocalRunner.run(job, Runtime.getRuntime().availableProcessors());
+
+System.out.println(Concentration.of(portfolio));
+System.out.println(result.risk());
+result.contributions(4).forEach(System.out::println);
+
+StressScenario crash =
+    new StressScenario("Tech -30%", Map.of("TECH_A", -0.3, "TECH_B", -0.3, "TECH_C", -0.3));
+System.out.println(crash.applyTo(portfolio));
+```
+
+The money is spread evenly, so the portfolio has the maximum of 4 effective assets. The risk is not:
+expected shortfall is about 11,855, and the first three assets contribute 99.9% of it. The fourth
+contributes about 11. In the stress scenario, the portfolio loses 22,500: 7,500 on each of the first
+three.
+
+VaR comes with a 95% confidence interval, and expected shortfall with its standard error. The model is
+correlated geometric Brownian motion, which understates extreme losses. See
+[model limitations](docs/architecture.md#model-limitations).
+
+### Options
+
+An option's value does not move in proportion to its asset's price, so it is repriced on every path. This
+adds 500 sold puts on `TECH_A` to the same portfolio:
+
+```java
+Market market = new Market(Map.of("TECH_A", 100.0), 0.03); // current prices, risk-free rate
+List<Position> positions = new ArrayList<>();
+assets.forEach(asset -> positions.add(new LinearPosition(asset, 25_000)));
+// strike 95, expiring in 3 months, implied volatility 38%
+positions.add(
+    new EuropeanOption("TECH_A_PUT", "TECH_A", OptionType.PUT, -500, 95, 0.25, 0.38));
+Portfolio withPuts = new Portfolio(positions, market);
+
+SimulationResult withPutsResult =
+    LocalRunner.run(new SimulationJob(model, withPuts, 10.0 / 252, 0.99, 1, 1_000_000, 10_000), 4);
+System.out.println(withPutsResult.risk());
+withPutsResult.contributions(4).forEach(System.out::println);
+
+// The same fall in prices, without and with a rise in implied volatility from 38% to 58%.
+Map<String, Double> fall = Map.of("TECH_A", -0.3, "TECH_B", -0.3, "TECH_C", -0.3);
+System.out.println(new StressScenario("Prices only", fall).applyTo(withPuts));
+System.out.println(new StressScenario("With volatility", fall, 0.2).applyTo(withPuts));
+```
+
+Expected shortfall rises from about 11,855 to 15,881, and the puts contribute 4,111 of it. In the stress
+scenarios the loss rises from 22,500 to 32,415, or 33,148 if volatility rises as well.
+
+Simulations keep implied volatility constant, which **understates the risk of sold options**, because
+volatility usually rises when prices fall.
+
+### Worst-of options
+
+A worst-of put pays according to whichever of its assets has fallen most. There is no general formula for its
+price, so each price is itself a simulation:
+
+```java
+WorstOfOption worstOf =
+    new WorstOfOption(
+        "WORST_OF_PUT",
+        OptionType.PUT,
+        -50_000, // notional, negative because it was sold
+        0.9, // pays if any asset ends below 90% of its reference price
+        0.5, // years to expiry
+        List.of(
+            new Underlying("TECH_A", 100, 0.38), // reference price, implied volatility
+            new Underlying("TECH_B", 40, 0.38),
+            new Underlying("TECH_C", 250, 0.38)),
+        new double[][] {{1, 0.8, 0.8}, {0.8, 1, 0.8}, {0.8, 0.8, 1}});
+List<Position> withWorstOf = new ArrayList<>();
+assets.forEach(asset -> withWorstOf.add(new LinearPosition(asset, 25_000)));
+withWorstOf.add(worstOf);
+Market prices = new Market(Map.of("TECH_A", 100.0, "TECH_B", 40.0, "TECH_C", 250.0), 0.03);
+// 10,000 simulated paths per price, seed 1
+Portfolio nested = new Portfolio(withWorstOf, prices, new PricingSettings(10_000, 1));
+
+SimulationResult nestedResult =
+    LocalRunner.run(new SimulationJob(model, nested, 10.0 / 252, 0.99, 1, 20_000, 100), 4);
+System.out.println(nested.currentValue(4));
+System.out.println(nestedResult.risk());
+```
+
+The option is worth about 4,151 to its buyer. Selling it raises expected shortfall from about 11,855 to
+15,300 ± 172. That standard error does not include the error of pricing by simulation. Running again with
+another pricing seed shows its size: with seed 2 the result is 15,287.
+
+### Historical simulation
+
+The same portfolio can be measured against past prices instead of a model:
+
+```java
+PriceHistory history = PriceCsv.read(Path.of("datasets/synthetic-prices.csv"));
+SimulationResult historical = HistoricalSimulation.run(portfolio, history, 252, 0.99);
+
+System.out.println(historical.risk());
+
+GbmModel fitted = GbmEstimator.estimate(history.select(portfolio.assets()), 252);
+SimulationJob oneDay =
+    new SimulationJob(fitted, portfolio, 1.0 / 252, 0.99, 1, 1_000_000, 10_000);
+System.out.println(LocalRunner.run(oneDay, 4).risk());
+```
+
+Both results are for one day, because the file has daily prices. The ± values are standard errors.
+
+| 99% confidence | Value at risk | Expected shortfall |
+|---|---:|---:|
+| Historical simulation | 4,174 | 6,390 ± 1,033 |
+| Model fitted to the same prices | 4,177 | 4,759 ± 8 |
+
+The two agree on value at risk, but the model shows about 26% less loss in the tail beyond it. Its error
+of ± 8 covers sampling only, not the model being wrong. The included dataset is
+[synthetic](datasets/generate_synthetic_prices.py) and contains no real market data. The file format is
+described in [`PriceCsv`](data/src/main/java/io/github/ttha53777/montecore/data/PriceCsv.java).
+
+## Design
+
+Financial computation and distributed execution are kept separate. The `engine` module is pure
+computation with no I/O and no runtime dependencies. Distributed modules will call it, and it will
+never know they exist.
+
+- [Architecture](docs/architecture.md): invariants, design decisions, and their trade-offs
+- [Roadmap](docs/roadmap.md): phases and the criteria for finishing each one
+- [Contributing](CONTRIBUTING.md)
+
+## Disclaimer
+
+MonteCore is not investment advice. Risk estimates depend on model assumptions and input data, and
+actual losses can exceed them.
+
+## License
+
+[Apache License 2.0](LICENSE)
