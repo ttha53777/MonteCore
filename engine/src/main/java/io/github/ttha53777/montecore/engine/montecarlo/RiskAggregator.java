@@ -1,5 +1,6 @@
 package io.github.ttha53777.montecore.engine.montecarlo;
 
+import java.util.Arrays;
 import java.util.BitSet;
 
 /**
@@ -13,7 +14,14 @@ public final class RiskAggregator {
   private final SimulationJob job;
   private final TailRanks ranks;
   private final BitSet added = new BitSet();
-  private double[] worstLosses = {};
+
+  /** Candidates for the worst losses, in no particular order until they are sorted. */
+  private double[] losses = {};
+
+  private int size;
+
+  /** Losses at or below this cannot affect the result, because enough others are as bad. */
+  private double floor = Double.NEGATIVE_INFINITY;
 
   /** Creates an aggregator that has no results yet. */
   public RiskAggregator(SimulationJob job) {
@@ -31,23 +39,42 @@ public final class RiskAggregator {
       throw new IllegalArgumentException("Block " + result.block() + " was already added");
     }
     added.set(result.block());
-    worstLosses = mergeLargest(worstLosses, result.worstLosses(), ranks.lower());
+    append(result.worstLosses());
   }
 
-  /** Merges two ascending arrays, keeping at most {@code limit} of the largest values. */
-  private static double[] mergeLargest(double[] a, double[] b, int limit) {
-    double[] merged = new double[(int) Math.min(limit, (long) a.length + b.length)];
-    int i = a.length - 1;
-    int j = b.length - 1;
-    for (int out = merged.length - 1; out >= 0; out--) {
-      // Double.compare orders -0.0 before 0.0, as Arrays.sort does.
-      if (j < 0 || (i >= 0 && Double.compare(a[i], b[j]) >= 0)) {
-        merged[out] = a[i--];
-      } else {
-        merged[out] = b[j--];
-      }
+  private void append(double[] ascending) {
+    int smallestIndex = Math.max(0, ascending.length - ranks.lower());
+    int first = ascending.length;
+    while (first > smallestIndex && Double.compare(ascending[first - 1], floor) > 0) {
+      first--;
     }
-    return merged;
+    int count = ascending.length - first;
+    makeRoom(count);
+    System.arraycopy(ascending, first, losses, size, count);
+    size += count;
+  }
+
+  /** Discards losses once the buffer holds twice what is needed, and otherwise lets it grow. */
+  private void makeRoom(int count) {
+    int limit = 2 * ranks.lower();
+    if ((long) size + count > limit) {
+      discardExcess();
+    }
+    int needed = size + count;
+    if (needed > losses.length) {
+      losses = Arrays.copyOf(losses, (int) Math.min(limit, Math.max(needed, 2L * losses.length)));
+    }
+  }
+
+  /** Sorts the buffer and keeps only as many of the worst losses as the job needs. */
+  private void discardExcess() {
+    Arrays.sort(losses, 0, size);
+    int kept = Math.min(size, ranks.lower());
+    System.arraycopy(losses, size - kept, losses, 0, kept);
+    size = kept;
+    if (kept == ranks.lower()) {
+      floor = losses[0];
+    }
   }
 
   /**
@@ -60,6 +87,7 @@ public final class RiskAggregator {
       throw new IllegalStateException(
           "Only " + added.cardinality() + " of " + job.blockCount() + " blocks have been added");
     }
+    discardExcess();
     double valueAtRisk = loss(ranks.valueAtRisk());
     double expectedShortfall = expectedShortfall(valueAtRisk);
     return new RiskReport(
@@ -72,7 +100,7 @@ public final class RiskAggregator {
 
   /** Returns the loss with the given rank, where 1 is the worst. */
   private double loss(int rank) {
-    return worstLosses[worstLosses.length - rank];
+    return losses[size - rank];
   }
 
   private double expectedShortfall(double valueAtRisk) {

@@ -13,9 +13,9 @@ class CholeskyTest {
   void correlatesUsingTheLowerFactor() {
     Cholesky cholesky =
         Cholesky.ofCorrelation(new double[][] {{1, 0.6, 0}, {0.6, 1, 0.48}, {0, 0.48, 1}});
-    double[] values = {1, 10, 100};
+    double[] values = new double[3];
 
-    cholesky.correlate(values);
+    cholesky.correlate(new double[] {1, 10, 100}, values);
 
     assertArrayEquals(new double[] {1, 8.6, 86}, values, 1e-13);
   }

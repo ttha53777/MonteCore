@@ -12,7 +12,7 @@ Results go to `benchmarks/build/results/jmh`: `results.json` holds the measureme
 
 ## Provisional baseline
 
-These numbers are **provisional**. They come from a fanless laptop running on battery with other
+This baseline predates the [optimizations](#optimizations-since-the-baseline) below. These numbers are **provisional**. They come from a fanless laptop running on battery with other
 applications open. Use them to see what dominates the cost, not as a reference to compare against. The
 4- and 8-thread results in particular are too noisy to describe scaling.
 
@@ -65,10 +65,43 @@ A block of 1,000,000 is the whole job, so it runs on one thread.
 - **`StrictMath` showed no measurable penalty on this ARM64 machine.** x86-64 has different `Math`
   implementations, so the question is still open there.
 - **Large portfolios are dominated by correlating the shocks**, whose cost grows with the square of the
-  number of assets. In a separate rough test at 500 assets, it took about 90% of the time. Visiting the
-  matrix by column gave identical bits in about half the time, so it is the first optimization to try.
-- **Very small blocks are slow because of merging.** The aggregator copies its whole list of worst losses
-  for every block. In a separate test, merging 10,000 blocks took about 150 ms, against 2 ms for 100
-  blocks. This will matter more to a coordinator, which merges for every worker.
+  number of assets. In a rough test at 500 assets, it took about 90% of the time.
+- **Very small blocks were slow because of merging.** The aggregator copied its whole list of worst losses
+  for every block.
 - **Simple portfolios do not need a cluster.** One million paths over 10 assets took about 0.3 seconds on
   one thread. Distribution needs a more expensive workload to be worthwhile.
+
+## Optimizations since the baseline
+
+Both changes leave every result bit-identical. They were measured on the same laptop.
+
+### Correlating shocks by column
+
+The factor matrix is now visited by column, which the JVM can vectorize. To limit the effect of other
+applications, these are the fastest of many short samples over 5 seconds, not averages.
+
+| Assets | Before (ns per path) | After (ns per path) | Change in time |
+|---:|---:|---:|---:|
+| 1 | 65.5 | 66.2 | +1% |
+| 10 | 271.9 | 277.7 | +2% |
+| 50 | 1,535 | 1,597 | +4% |
+| 100 | 4,327 | 3,936 | -9% |
+| 250 | 23,347 | 16,863 | -28% |
+| 500 | 100,685 | 56,224 | -44% |
+
+Portfolios of up to 50 assets are slightly slower. Keeping both loops would avoid that, but was judged
+not worth the extra code.
+
+### Buffered merging
+
+The aggregator now collects losses in a buffer and sorts it only when it fills. It skips losses that are
+already too small to matter. `MergeBenchmark` measures merging one million paths:
+
+| Block size | Before (ms) | After (ms) |
+|---:|---:|---:|
+| 100 | 154 ± 39 | 6.4 ± 0.3 |
+| 1,000 | 15.5 ± 1.0 | 3.8 ± 0.2 |
+| 10,000 | 1.8 ± 0.7 | 1.9 ± 0.02 |
+| 100,000 | 0.29 ± 0.06 | 0.68 ± 0.02 |
+
+Merging a few large blocks is slower, by less than half a millisecond per job.
