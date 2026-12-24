@@ -17,8 +17,8 @@ The guarantee applies within one MonteCore version. A release may change results
 ## Modules
 
 ```
-  coordinator ----> protocol <---- worker        planned
-       |                              |
+  coordinator ----> protocol <---- worker        only protocol exists
+       |               |              |
        +----------> engine <----------+          exists
 ```
 
@@ -27,7 +27,7 @@ The guarantee applies within one MonteCore version. A release may change results
 | `engine` | Models, simulation, risk measures. Pure functions of their inputs | Exists |
 | `data` | Reads local files into the engine's types | Exists |
 | `benchmarks` | JMH benchmarks. Development only | Exists |
-| `protocol` | Protobuf messages and generated gRPC code | Planned |
+| `protocol` | Protobuf messages, and their conversion to and from the engine's types | Exists |
 | `coordinator` | Job state, block leases, and result merging | Planned |
 | `worker` | Requests blocks, runs `engine`, and returns results | Planned |
 

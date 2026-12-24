@@ -1,4 +1,4 @@
-"""Independent check of the golden results in ReproducibilityTest.
+"""Independent check of the golden results in GoldenJob.
 
 Shares no code with the engine: Philox uses Python integers, and the simulation runs at 40 digits with
 mpmath. The results should agree with the golden values to at least 12 significant digits. They are not

@@ -1,6 +1,7 @@
 plugins {
     id("montecore.java-conventions")
     `java-library`
+    `java-test-fixtures`
 }
 
 description = "Deterministic financial computation. No I/O, networking, or runtime dependencies."

@@ -1,0 +1,95 @@
+// What a coordinator and its workers send each other.
+//
+// Both sides must run the same version of MonteCore, so these messages do not need to stay
+// compatible between versions. The order of assets and positions affects results and must be kept.
+syntax = "proto3";
+
+package montecore;
+
+option java_multiple_files = true;
+option java_package = "io.github.ttha53777.montecore.protocol.message";
+
+// Everything that determines a simulation's result.
+message JobMessage {
+  ModelMessage model = 1;
+  PortfolioMessage portfolio = 2;
+  double horizon_years = 3;
+  double confidence = 4;
+  sfixed64 seed = 5;
+  int64 path_count = 6;
+  int32 block_size = 7;
+}
+
+message ModelMessage {
+  repeated string assets = 1;
+  repeated double drifts = 2;
+  repeated double volatilities = 3;
+  // See CorrelationCodec for the layout.
+  repeated double correlations = 4;
+}
+
+message PortfolioMessage {
+  repeated PositionMessage positions = 1;
+  map<string, double> prices = 2;
+  double risk_free_rate = 3;
+  // Absent if the portfolio was created without pricing settings.
+  PricingSettingsMessage pricing_settings = 4;
+}
+
+message PricingSettingsMessage {
+  int32 paths = 1;
+  sfixed64 seed = 2;
+}
+
+message PositionMessage {
+  string name = 1;
+  oneof kind {
+    LinearPositionMessage linear = 2;
+    EuropeanOptionMessage european = 3;
+    WorstOfOptionMessage worst_of = 4;
+  }
+}
+
+enum OptionTypeMessage {
+  OPTION_TYPE_MESSAGE_UNSPECIFIED = 0;
+  OPTION_TYPE_MESSAGE_CALL = 1;
+  OPTION_TYPE_MESSAGE_PUT = 2;
+}
+
+message LinearPositionMessage {
+  string asset = 1;
+  double market_value = 2;
+}
+
+message EuropeanOptionMessage {
+  string asset = 1;
+  OptionTypeMessage type = 2;
+  double quantity = 3;
+  double strike = 4;
+  double years_to_expiry = 5;
+  double implied_volatility = 6;
+}
+
+message WorstOfOptionMessage {
+  OptionTypeMessage type = 1;
+  double notional = 2;
+  double strike = 3;
+  double years_to_expiry = 4;
+  repeated UnderlyingMessage underlyings = 5;
+  // See CorrelationCodec for the layout.
+  repeated double correlations = 6;
+}
+
+message UnderlyingMessage {
+  string asset = 1;
+  double reference_price = 2;
+  double implied_volatility = 3;
+}
+
+// The worst paths of one block, in ascending order of path.
+message BlockResultMessage {
+  int32 block = 1;
+  // Counted from the block's first path, which keeps them short.
+  repeated uint32 path_offsets = 2;
+  repeated double losses = 3;
+}

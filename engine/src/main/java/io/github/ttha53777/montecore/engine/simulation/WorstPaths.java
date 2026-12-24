@@ -125,6 +125,16 @@ final class WorstPaths {
     return tied[places - 1];
   }
 
+  /** Returns the path indexes, in the order they were added. */
+  long[] paths() {
+    return Arrays.copyOf(paths, size);
+  }
+
+  /** Returns the losses, in the order they were added. */
+  double[] losses() {
+    return Arrays.copyOf(losses, size);
+  }
+
   /** Returns the losses in ascending order. */
   double[] sortedLosses() {
     double[] sorted = Arrays.copyOf(losses, size);
