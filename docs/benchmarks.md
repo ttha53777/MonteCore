@@ -73,7 +73,7 @@ A block of 1,000,000 is the whole job, so it runs on one thread.
 
 ## Optimizations since the baseline
 
-Both changes leave every result bit-identical. They were measured on the same laptop.
+These changes leave every portfolio result bit-identical. They were measured on the same laptop.
 
 ### Correlating shocks by column
 
@@ -97,11 +97,17 @@ not worth the extra code.
 The aggregator now collects losses in a buffer and sorts it only when it fills. It skips losses that are
 already too small to matter. `MergeBenchmark` measures merging one million paths:
 
-| Block size | Before (ms) | After (ms) |
-|---:|---:|---:|
-| 100 | 154 ± 39 | 6.4 ± 0.3 |
-| 1,000 | 15.5 ± 1.0 | 3.8 ± 0.2 |
-| 10,000 | 1.8 ± 0.7 | 1.9 ± 0.02 |
-| 100,000 | 0.29 ± 0.06 | 0.68 ± 0.02 |
+| Block size | Before (ms) | Buffered (ms) | Also tracking paths (ms) |
+|---:|---:|---:|---:|
+| 100 | 154 ± 39 | 6.4 ± 0.3 | 12.0 ± 4.4 |
+| 1,000 | 15.5 ± 1.0 | 3.8 ± 0.2 | 13.4 ± 4.2 |
+| 10,000 | 1.8 ± 0.7 | 1.9 ± 0.02 | 10.9 ± 0.6 |
+| 100,000 | 0.29 ± 0.06 | 0.68 ± 0.02 | 5.1 ± 0.1 |
 
-Merging a few large blocks is slower, by less than half a millisecond per job.
+The last column is the current engine. To support risk contributions, blocks now return the indexes of
+their worst paths and no longer sort their losses, so the aggregator does more of the work. Blocks became
+faster in return: with 10,000 paths per block, simulation takes 85 ns per path instead of 97 for 1 asset,
+and 306 instead of 311 for 10. With 1,000 paths per block it is slower: 84 instead of 66, and 303 instead
+of 280.
+
+Merging runs on one thread at a time, so it is the first place to look if thread scaling proves poor.

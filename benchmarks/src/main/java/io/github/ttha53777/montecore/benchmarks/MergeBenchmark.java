@@ -3,8 +3,8 @@ package io.github.ttha53777.montecore.benchmarks;
 import io.github.ttha53777.montecore.engine.montecarlo.BlockResult;
 import io.github.ttha53777.montecore.engine.montecarlo.BlockSimulator;
 import io.github.ttha53777.montecore.engine.montecarlo.RiskAggregator;
-import io.github.ttha53777.montecore.engine.montecarlo.RiskReport;
 import io.github.ttha53777.montecore.engine.montecarlo.SimulationJob;
+import io.github.ttha53777.montecore.engine.montecarlo.SimulationResult;
 import java.util.concurrent.TimeUnit;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
@@ -43,11 +43,11 @@ public class MergeBenchmark {
   }
 
   @Benchmark
-  public RiskReport merge() {
+  public SimulationResult merge() {
     RiskAggregator aggregator = new RiskAggregator(job);
     for (BlockResult result : results) {
       aggregator.add(result);
     }
-    return aggregator.report();
+    return aggregator.result();
   }
 }

@@ -30,10 +30,22 @@ class ReproducibilityTest {
           72.026466202132,
           0.8572907617447754);
 
+  /** The exact expected contributions, in the portfolio's order. */
+  private static final List<RiskContribution> GOLDEN_CONTRIBUTIONS =
+      List.of(
+          new RiskContribution(35.081263396939626, 1.1206864669823735),
+          new RiskContribution(-0.2373182745581219, 0.6488960788411658),
+          new RiskContribution(19.706395158127915, 0.6955292851232447),
+          new RiskContribution(2.591132709329379, 0.1855955183409217),
+          new RiskContribution(14.884993212293205, 0.6713618559710987));
+
   @ParameterizedTest
   @ValueSource(ints = {1, 2, 8})
   void matchesTheGoldenResultWithAnyThreadCount(int threads) throws InterruptedException {
-    assertEquals(GOLDEN, LocalRunner.run(goldenJob(), threads));
+    SimulationResult result = LocalRunner.run(goldenJob(), threads);
+
+    assertEquals(GOLDEN, result.risk());
+    assertEquals(GOLDEN_CONTRIBUTIONS, result.contributions());
   }
 
   @ParameterizedTest
@@ -48,7 +60,8 @@ class ReproducibilityTest {
       aggregator.add(BlockSimulator.simulate(job, block));
     }
 
-    assertEquals(GOLDEN, aggregator.report());
+    assertEquals(GOLDEN, aggregator.result().risk());
+    assertEquals(GOLDEN_CONTRIBUTIONS, aggregator.result().contributions());
   }
 
   @Test
@@ -64,7 +77,7 @@ class ReproducibilityTest {
             job.pathCount(),
             job.blockSize());
 
-    assertNotEquals(GOLDEN, LocalRunner.run(reseeded, 1));
+    assertNotEquals(GOLDEN, LocalRunner.run(reseeded, 1).risk());
   }
 
   /** Five correlated long and short positions, with a last block smaller than the others. */

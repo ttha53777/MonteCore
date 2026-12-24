@@ -30,12 +30,12 @@ Exit criteria:
 
 ## Phase 2: Risk analysis and baseline
 
-**In progress.** Benchmarks run and have a [provisional baseline](benchmarks.md). Remaining work, in order:
+**In progress.** Benchmarks run and have a [provisional baseline](benchmarks.md). Concentration measures
+and contributions to expected shortfall are implemented. Remaining work, in order:
 
 1. Record a baseline on a quiet machine, including x86-64.
-2. Concentration measures and each asset's contribution to expected shortfall.
-3. Stress scenarios.
-4. Loading of local datasets, and historical simulation.
+2. Stress scenarios.
+3. Loading of local datasets, and historical simulation.
 
 Exit criteria:
 

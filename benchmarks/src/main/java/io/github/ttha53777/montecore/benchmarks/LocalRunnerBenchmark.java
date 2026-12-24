@@ -1,8 +1,8 @@
 package io.github.ttha53777.montecore.benchmarks;
 
 import io.github.ttha53777.montecore.engine.montecarlo.LocalRunner;
-import io.github.ttha53777.montecore.engine.montecarlo.RiskReport;
 import io.github.ttha53777.montecore.engine.montecarlo.SimulationJob;
+import io.github.ttha53777.montecore.engine.montecarlo.SimulationResult;
 import java.util.concurrent.TimeUnit;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
@@ -48,12 +48,12 @@ public class LocalRunnerBenchmark {
   }
 
   @Benchmark
-  public RiskReport byThreads(Threads state) throws InterruptedException {
+  public SimulationResult byThreads(Threads state) throws InterruptedException {
     return LocalRunner.run(state.job, state.threads);
   }
 
   @Benchmark
-  public RiskReport byBlockSize(Blocks state) throws InterruptedException {
+  public SimulationResult byBlockSize(Blocks state) throws InterruptedException {
     return LocalRunner.run(Jobs.create(ASSETS, PATHS, state.blockSize), 4);
   }
 }

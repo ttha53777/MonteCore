@@ -18,7 +18,8 @@ not distributed yet, and its API will change.
 |---|---|
 | Counter-based random number generator (Philox4x64-10), checked against published vectors | Implemented |
 | Multi-threaded Monte Carlo value at risk (VaR) and expected shortfall, with sampling error | Implemented |
-| Concentration, historical simulation, and stress tests | [Next milestone](docs/roadmap.md#phase-2-risk-analysis-and-baseline) |
+| Concentration, and each position's contribution to expected shortfall | Implemented |
+| Stress tests and historical simulation | [Next milestone](docs/roadmap.md#phase-2-risk-analysis-and-baseline) |
 | Distributed execution, failure recovery, and scheduling | Planned |
 
 [Benchmarks](docs/benchmarks.md) can be reproduced with one command. The figures so far are provisional.
@@ -39,24 +40,37 @@ cd MonteCore
 
 ## Example
 
-Estimate the 10-day, 99% risk of a portfolio holding 60,000 of one asset and 40,000 of another:
+This portfolio holds four assets worth 25,000 each. The first three tend to fall together, and the
+fourth is a low-risk asset.
 
 ```java
 GbmModel model =
     new GbmModel(
-        new double[] {0.05, 0.03}, // expected annual growth
-        new double[] {0.20, 0.10}, // annual volatility
-        new double[][] {{1, 0.3}, {0.3, 1}}); // correlation
-Portfolio portfolio = new Portfolio(60_000, 40_000);
+        new double[] {0.08, 0.08, 0.08, 0.03}, // expected annual growth
+        new double[] {0.35, 0.35, 0.35, 0.05}, // annual volatility
+        new double[][] { // correlation
+          {1, 0.8, 0.8, 0},
+          {0.8, 1, 0.8, 0},
+          {0.8, 0.8, 1, 0},
+          {0, 0, 0, 1}
+        });
+Portfolio portfolio = new Portfolio(25_000, 25_000, 25_000, 25_000);
+// 10 trading days, 99% confidence, seed 1, 1 million paths in blocks of 10,000
 SimulationJob job = new SimulationJob(model, portfolio, 10.0 / 252, 0.99, 1, 1_000_000, 10_000);
 
-RiskReport report = LocalRunner.run(job, Runtime.getRuntime().availableProcessors());
+SimulationResult result = LocalRunner.run(job, Runtime.getRuntime().availableProcessors());
+
+System.out.println(Concentration.of(portfolio));
+System.out.println(result.risk());
+result.contributions().forEach(System.out::println);
 ```
 
-The last three job arguments are the seed, the number of paths, and the block size. The report contains
-VaR with a 95% confidence interval, and expected shortfall with its standard error.
+The money is spread evenly, so the portfolio has the maximum of 4 effective positions. The risk is not:
+expected shortfall is about 11,855, and the first three assets contribute 99.9% of it. The fourth
+contributes about 11.
 
-The model is correlated geometric Brownian motion, which understates extreme losses. See
+VaR comes with a 95% confidence interval, and expected shortfall with its standard error. The model is
+correlated geometric Brownian motion, which understates extreme losses. See
 [model limitations](docs/architecture.md#model-limitations).
 
 ## Design

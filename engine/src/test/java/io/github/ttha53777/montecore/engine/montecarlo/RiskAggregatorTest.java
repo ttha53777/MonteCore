@@ -23,10 +23,10 @@ class RiskAggregatorTest {
   void computesMeasuresFromKnownLosses() {
     SimulationJob job = job(105, 60);
     RiskAggregator aggregator = new RiskAggregator(job);
-    aggregator.add(new BlockResult(1, losses(1, 45)));
-    aggregator.add(new BlockResult(0, losses(46, 105)));
+    aggregator.add(block(1, 60, losses(1, 45)));
+    aggregator.add(block(0, 0, losses(46, 105)));
 
-    RiskReport report = aggregator.report();
+    RiskReport report = aggregator.result().risk();
 
     // Margin: 1.96 * sqrt(105 * 0.1 * 0.9) = 6.03 ranks, giving ranks 4 and 18.
     assertEquals(95, report.valueAtRisk());
@@ -51,8 +51,7 @@ class RiskAggregatorTest {
     for (int block = 0; block < job.blockCount(); block++) {
       int first = block * blockSize;
       double[] losses = Arrays.copyOfRange(all, first, Math.min(all.length, first + blockSize));
-      Arrays.sort(losses);
-      blocks.add(new BlockResult(block, losses));
+      blocks.add(block(block, first, losses));
     }
     Arrays.sort(all);
 
@@ -60,7 +59,7 @@ class RiskAggregatorTest {
       Collections.shuffle(blocks, random);
       RiskAggregator aggregator = new RiskAggregator(job);
       blocks.forEach(aggregator::add);
-      RiskReport report = aggregator.report();
+      RiskReport report = aggregator.result().risk();
 
       TailRanks ranks = job.tailRanks();
       // assertEquals distinguishes 0.0 from -0.0.
@@ -78,7 +77,7 @@ class RiskAggregatorTest {
     RiskAggregator aggregator = new RiskAggregator(job);
     aggregator.add(BlockSimulator.simulate(job, 1));
 
-    assertThrows(IllegalStateException.class, aggregator::report);
+    assertThrows(IllegalStateException.class, aggregator::result);
   }
 
   @Test
@@ -94,6 +93,14 @@ class RiskAggregatorTest {
   private static SimulationJob job(long paths, int blockSize) {
     GbmModel model = new GbmModel(new double[] {0}, new double[] {0.2}, new double[][] {{1}});
     return new SimulationJob(model, new Portfolio(100), 1, 0.9, 1, paths, blockSize);
+  }
+
+  private static BlockResult block(int block, long firstPath, double[] losses) {
+    WorstPaths worst = new WorstPaths(losses.length);
+    for (int i = 0; i < losses.length; i++) {
+      worst.add(firstPath + i, losses[i]);
+    }
+    return new BlockResult(block, worst);
   }
 
   private static double[] losses(int first, int last) {

@@ -91,6 +91,19 @@ past VaR to cover the interval.
 *Alternative:* quantile sketches use less memory but are approximate, and many depend on merge order.
 At one million paths, all the losses together occupy 8 MB, so approximation is not justified.
 
+### Risk contributions by replaying paths
+
+A position's contribution to expected shortfall is its mean loss over the portfolio's worst paths. The
+contributions add up to the total, which shows where risk is concentrated even when money is not.
+
+Keeping every position's loss on every candidate path would make block results grow with the number of
+assets. Instead, a block returns only the indexes of its worst paths, and those paths are simulated
+again when contributions are requested. Counter-based random numbers make this exact and cheap. At 99%
+confidence it costs about 2% of the original processor time, on one thread.
+
+Paths with equal losses can have different contributions, so ties are broken by path index. Otherwise
+the result would depend on the order in which blocks finish.
+
 ### Pull-based leases
 
 Workers request blocks when they have capacity, and each lease expires if it is not completed. Fast
