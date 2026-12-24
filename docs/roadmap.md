@@ -30,12 +30,9 @@ Exit criteria:
 
 ## Phase 2: Risk analysis and baseline
 
-**In progress.** Benchmarks run and have a [provisional baseline](benchmarks.md). Concentration measures,
-contributions to expected shortfall, stress scenarios, and historical simulation are implemented. Remaining work, in order:
-
-1. Record a baseline on a quiet machine, including x86-64.
-2. Estimation of volatility and correlation from a price history, including when there are fewer periods
-   than assets.
+**Nearly complete.** Concentration measures, contributions to expected shortfall, stress scenarios,
+historical simulation, and model estimation are implemented. Benchmarks have a
+[provisional baseline](benchmarks.md). What remains is a baseline from a quiet machine, including x86-64.
 
 Exit criteria:
 
@@ -43,6 +40,9 @@ Exit criteria:
 - Benchmarks are reproducible with one command, and results record the hardware and JVM.
 
 ## Phase 3: Distributed execution
+
+Before this phase starts, the engine needs a workload that is expensive enough to benefit. Today's simple
+positions run quickly on one machine. The likely choice is options that are repriced on every path.
 
 The `protocol`, `coordinator`, and `worker` modules, with gRPC communication, pull-based leases, and a
 Docker Compose cluster.

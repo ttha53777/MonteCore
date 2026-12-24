@@ -153,6 +153,24 @@ cannot produce a loss from a move worse than any in the history. It needs a long
 requires about 560 periods before a confidence interval can be given. That interval treats periods as
 independent, so it is too narrow when volatility comes in spells.
 
+### Fitted models are not shrunk
+
+Volatility and correlation can be estimated from a price history. Expected growth is set to zero instead,
+because even several years of prices say little about it.
+
+With fewer periods than assets, the estimated correlation matrix is singular. A common remedy is to shrink
+correlations towards zero or towards their average. That helps when choosing a portfolio, but MonteCore
+measures a given one, and for that purpose shrinkage adds bias. In a one-off test with 60 days, 100 assets,
+and heavy tails, shrinking towards zero understated a long-only portfolio's risk by 11%. Shrinking towards
+the average showed less than half the risk of a long-short portfolio. The unshrunk estimates were 2% too
+high and 8% too low.
+
+The engine therefore accepts singular matrices. A fitted model reproduces the variance of the portfolio's
+past returns. The estimates are still only as good as the history: the standard error of a volatility is at
+least its value divided by the square root of twice the number of periods.
+
+### Stress scenarios
+
 Stress scenarios apply exactly the price changes they are given. They do not estimate how likely a move
 is, or how it would spread: if only equities are shocked, every other asset is assumed to stay still.
 

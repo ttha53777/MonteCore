@@ -5,10 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.ttha53777.montecore.engine.market.PriceHistory;
-import io.github.ttha53777.montecore.engine.portfolio.Portfolio;
-import io.github.ttha53777.montecore.engine.portfolio.Position;
-import io.github.ttha53777.montecore.engine.simulation.HistoricalSimulation;
-import io.github.ttha53777.montecore.engine.simulation.SimulationResult;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -74,33 +70,6 @@ class PriceCsvTest {
   @Test
   void rejectsEmptyFiles() {
     assertThrows(IOException.class, () -> read(""));
-  }
-
-  /**
-   * Runs the whole path from file to risk. The expected values come from {@code
-   * src/test/reference/historical_result.py}, which computes them separately with exact fractions.
-   */
-  @Test
-  void historicalSimulationOfTheSyntheticDatasetMatchesTheReference() throws IOException {
-    PriceHistory history =
-        PriceCsv.read(Path.of(System.getProperty("montecore.datasets"), "synthetic-prices.csv"));
-    Portfolio portfolio =
-        new Portfolio(
-            List.of(
-                new Position("BOND", 40_000),
-                new Position("TECH_A", 25_000),
-                new Position("TECH_C", -10_000)));
-
-    SimulationResult result = HistoricalSimulation.run(portfolio, history, 0.99);
-
-    assertEquals(1085.0839103233184, result.risk().valueAtRisk(), 1e-8);
-    assertEquals(952.7919276616918, result.risk().valueAtRiskLower(), 1e-8);
-    assertEquals(1277.568252348353, result.risk().valueAtRiskUpper(), 1e-8);
-    assertEquals(1463.861463821931, result.risk().expectedShortfall(), 1e-8);
-    double[] contributions = {269.0426945865967, 1702.0761727235288, -507.2574034881945};
-    for (int i = 0; i < contributions.length; i++) {
-      assertEquals(contributions[i], result.contributions().get(i).expectedShortfall(), 1e-8);
-    }
   }
 
   private PriceHistory read(String content) throws IOException {

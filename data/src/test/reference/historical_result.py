@@ -1,4 +1,4 @@
-"""Independent check of the expected result in PriceCsvTest, using exact fractions until the end.
+"""Independent check of the expected result in SyntheticDatasetTest, using exact fractions until the end.
 
 Usage: python historical_result.py
 """
