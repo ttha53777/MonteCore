@@ -4,8 +4,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.ttha53777.montecore.engine.TestAssets;
+import io.github.ttha53777.montecore.engine.portfolio.EuropeanOption;
+import io.github.ttha53777.montecore.engine.portfolio.Market;
 import io.github.ttha53777.montecore.engine.portfolio.Portfolio;
+import io.github.ttha53777.montecore.engine.pricing.OptionType;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -36,6 +40,31 @@ class AnalyticValidationTest {
             TestAssets.names(1), new double[] {0.05}, new double[] {0.2}, new double[][] {{1}});
 
     RiskReport report = run(model, TestAssets.portfolio(1000), 1).risk();
+
+    assertClose(exactVar, report.valueAtRisk(), quantileError(densityAtVar));
+    assertClose(
+        exactShortfall, report.expectedShortfall(), report.expectedShortfallStandardError());
+  }
+
+  /**
+   * A sold put loses more the further its asset falls, so its value at risk is the loss at a
+   * quantile of the asset price. The constants come from {@code
+   * src/test/reference/option_values.py}.
+   */
+  @Test
+  void soldPutMatchesTheExactSolution() throws InterruptedException {
+    double exactVar = 346.0096980100799;
+    double exactShortfall = 420.3266324748492;
+    double densityAtVar = 1.2716670956919342e-4;
+    GbmModel model =
+        new GbmModel(
+            TestAssets.names(1), new double[] {0.05}, new double[] {0.2}, new double[][] {{1}});
+    Portfolio portfolio =
+        new Portfolio(
+            List.of(new EuropeanOption("PUT", "A0", OptionType.PUT, -100, 95, 0.25, 0.3)),
+            new Market(Map.of("A0", 100.0), 0.02));
+
+    RiskReport report = run(model, portfolio, 10.0 / 252).risk();
 
     assertClose(exactVar, report.valueAtRisk(), quantileError(densityAtVar));
     assertClose(

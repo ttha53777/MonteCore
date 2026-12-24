@@ -1,17 +1,11 @@
 package io.github.ttha53777.montecore.engine.portfolio;
 
-/**
- * A holding whose value moves in proportion to the asset's price.
- *
- * @param marketValue current value in the portfolio's currency; negative for a short position
- */
-public record Position(String asset, double marketValue) {
+/** One holding in a portfolio. */
+public sealed interface Position permits LinearPosition, EuropeanOption {
 
-  /** Validates the position. */
-  public Position {
-    if (!Double.isFinite(marketValue)) {
-      throw new IllegalArgumentException(
-          "Market value of " + asset + " must be finite: " + marketValue);
-    }
-  }
+  /** Returns the name that identifies the position in results. It must be unique in a portfolio. */
+  String name();
+
+  /** Returns the name of the asset whose price determines the position's value. */
+  String asset();
 }

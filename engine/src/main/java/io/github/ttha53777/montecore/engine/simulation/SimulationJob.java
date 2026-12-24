@@ -34,6 +34,7 @@ public record SimulationJob(
     if (!(horizonYears > 0 && Double.isFinite(horizonYears))) {
       throw new IllegalArgumentException("Horizon must be positive and finite: " + horizonYears);
     }
+    portfolio.requireNoExpiryBefore(horizonYears);
     if (pathCount <= 0) {
       throw new IllegalArgumentException("Path count must be positive: " + pathCount);
     }

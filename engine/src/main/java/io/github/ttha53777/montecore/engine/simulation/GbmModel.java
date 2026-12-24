@@ -1,6 +1,6 @@
 package io.github.ttha53777.montecore.engine.simulation;
 
-import io.github.ttha53777.montecore.engine.portfolio.AssetNames;
+import io.github.ttha53777.montecore.engine.portfolio.Names;
 import java.util.Arrays;
 import java.util.List;
 
@@ -27,7 +27,7 @@ public final class GbmModel {
    */
   public GbmModel(
       List<String> assets, double[] drifts, double[] volatilities, double[][] correlation) {
-    this.assets = AssetNames.copyOf(assets);
+    this.assets = Names.copyOf(assets, "asset");
     int count = assets.size();
     if (drifts.length != count || volatilities.length != count || correlation.length != count) {
       throw new IllegalArgumentException(

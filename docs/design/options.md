@@ -1,12 +1,12 @@
 # Design: options
 
-**Status: proposed.** Nothing here is implemented.
+**Status: approved.** Step 1, European options, is implemented. Step 2, worst-of options, is not.
 
 ## Why add options
 
 There are two separate reasons, and they need different kinds of option.
 
-1. **Correct risk.** Today every position moves in proportion to its asset's price. An option does not,
+1. **Correct risk.** Before options, every position moved in proportion to its asset's price. An option does not,
    and approximating it that way hides losses. For a sold put, a straight-line approximation showed
    an expected shortfall of 4.86, against 7.60 when the option was repriced on every path.
 2. **A workload that needs a cluster.** Distribution is only worthwhile for work that one machine cannot
@@ -42,7 +42,7 @@ Two pull requests, in this order.
 
 This gives correct risk and settles the types. It does not need a cluster.
 
-- `Position` becomes a sealed interface. `LinearPosition` is today's position, and `EuropeanOption` has an
+- `Position` becomes a sealed interface. `LinearPosition` is the original position, and `EuropeanOption` has an
   asset, a quantity, a strike, a time to expiry, an implied volatility, and whether it is a call or a put.
 - Positions get their own names, because a portfolio can hold a stock and several options on it. Results
   are reported by position name, and models are still matched by asset name.
@@ -51,7 +51,7 @@ This gives correct risk and settles the types. It does not need a cluster.
 - A loss is the value now minus the value at the horizon, with less time left to expiry. Historical
   simulation therefore needs to know how long a period is.
 - Monte Carlo, historical simulation, stress tests, and contributions all support options.
-- Portfolios without options must give bit-identical results to today.
+- Portfolios without options must give bit-identical results to before.
 
 ### 2. Worst-of options, by nested simulation
 
@@ -84,7 +84,9 @@ Every path still costs about the same, so a simple queue remains the right sched
 - Nested simulation adds noise to every price, which tends to overstate tail losses. The effect shrinks as
   inner paths are added, and must be measured.
 
-## Decisions needed
+## Decisions
+
+All three were approved as written.
 
 1. **Expensive workload:** worst-of options by nested simulation. *Alternative:* American options, which
    are more familiar but do not need a cluster.

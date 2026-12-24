@@ -4,9 +4,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.github.ttha53777.montecore.engine.TestAssets;
+import io.github.ttha53777.montecore.engine.portfolio.EuropeanOption;
+import io.github.ttha53777.montecore.engine.portfolio.LinearPosition;
+import io.github.ttha53777.montecore.engine.portfolio.Market;
 import io.github.ttha53777.montecore.engine.portfolio.Portfolio;
-import io.github.ttha53777.montecore.engine.portfolio.Position;
+import io.github.ttha53777.montecore.engine.pricing.OptionType;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class SimulationJobTest {
@@ -43,7 +47,8 @@ class SimulationJobTest {
     GbmModel model =
         new GbmModel(
             List.of("A", "B"), new double[2], new double[2], new double[][] {{1, 0}, {0, 1}});
-    Portfolio reversed = new Portfolio(List.of(new Position("B", 1), new Position("A", 1)));
+    Portfolio reversed =
+        new Portfolio(List.of(new LinearPosition("B", 1), new LinearPosition("A", 1)));
 
     assertThrows(
         IllegalArgumentException.class,
@@ -73,5 +78,19 @@ class SimulationJobTest {
   private static SimulationJob job(double years, double confidence, long paths, int blockSize) {
     return new SimulationJob(
         MODEL, TestAssets.portfolio(100), years, confidence, 1, paths, blockSize);
+  }
+
+  /** The asset's price is simulated at the horizon only, so an earlier payoff would be unknown. */
+  @Test
+  void rejectsOptionsThatExpireBeforeTheHorizon() {
+    Portfolio portfolio =
+        new Portfolio(
+            List.of(new EuropeanOption("PUT", "A0", OptionType.PUT, 1, 100, 0.5, 0.2)),
+            new Market(Map.of("A0", 100.0), 0));
+
+    assertEquals(10, new SimulationJob(MODEL, portfolio, 0.5, 0.99, 1, 10_000, 1_000).blockCount());
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> new SimulationJob(MODEL, portfolio, 0.51, 0.99, 1, 10_000, 1_000));
   }
 }

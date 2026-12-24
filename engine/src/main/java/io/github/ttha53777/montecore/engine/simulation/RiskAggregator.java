@@ -45,7 +45,7 @@ public final class RiskAggregator {
     }
     worstPaths.trim();
     return new SimulationResult(
-        job.portfolio().assets(),
+        job.portfolio().positionNames(),
         job.confidence(),
         job.tailRanks(),
         worstPaths,

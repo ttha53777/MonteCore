@@ -7,7 +7,7 @@ import java.util.function.Supplier;
 /** The risk measured over a set of outcomes, either simulated or historical. */
 public final class SimulationResult {
 
-  private final List<String> assets;
+  private final List<String> positions;
   private final double confidence;
   private final TailRanks ranks;
   private final WorstPaths worstPaths;
@@ -21,12 +21,12 @@ public final class SimulationResult {
    * @param source creates a source that can compute the worst outcomes again
    */
   SimulationResult(
-      List<String> assets,
+      List<String> positions,
       double confidence,
       TailRanks ranks,
       WorstPaths worstPaths,
       Supplier<OutcomeSource> source) {
-    this.assets = assets;
+    this.positions = positions;
     this.confidence = confidence;
     this.ranks = ranks;
     this.worstPaths = worstPaths;
@@ -77,7 +77,7 @@ public final class SimulationResult {
    */
   public List<RiskContribution> contributions() {
     long[] paths = worstPaths.pathsWorstFirst();
-    int count = assets.size();
+    int count = positions.size();
     OutcomeSource outcomes = source.get();
     double[] losses = new double[count];
     double[] sums = new double[count];
@@ -85,40 +85,40 @@ public final class SimulationResult {
     double[] nearValueAtRisk = new double[count];
     for (int rank = 1; rank <= ranks.lower(); rank++) {
       outcomes.positionLosses(paths[rank - 1], losses);
-      for (int asset = 0; asset < count; asset++) {
+      for (int i = 0; i < count; i++) {
         if (rank <= ranks.wholeTailPaths()) {
-          sums[asset] += losses[asset];
+          sums[i] += losses[i];
         } else if (rank == ranks.valueAtRisk()) {
-          atValueAtRisk[asset] = losses[asset];
+          atValueAtRisk[i] = losses[i];
         }
         if (rank >= ranks.upper()) {
-          nearValueAtRisk[asset] += losses[asset];
+          nearValueAtRisk[i] += losses[i];
         }
       }
     }
 
     double[] means = new double[count];
-    for (int asset = 0; asset < count; asset++) {
-      means[asset] = tailMean(sums[asset], atValueAtRisk[asset]);
-      nearValueAtRisk[asset] /= ranks.lower() - ranks.upper() + 1;
+    for (int i = 0; i < count; i++) {
+      means[i] = tailMean(sums[i], atValueAtRisk[i]);
+      nearValueAtRisk[i] /= ranks.lower() - ranks.upper() + 1;
     }
 
     double[] squares = new double[count];
     for (int rank = 1; rank <= ranks.wholeTailPaths(); rank++) {
       outcomes.positionLosses(paths[rank - 1], losses);
-      for (int asset = 0; asset < count; asset++) {
-        double deviation = losses[asset] - means[asset];
-        squares[asset] += deviation * deviation;
+      for (int i = 0; i < count; i++) {
+        double deviation = losses[i] - means[i];
+        squares[i] += deviation * deviation;
       }
     }
 
     List<RiskContribution> contributions = new ArrayList<>(count);
-    for (int asset = 0; asset < count; asset++) {
+    for (int i = 0; i < count; i++) {
       contributions.add(
           new RiskContribution(
-              assets.get(asset),
-              means[asset],
-              tailMeanStandardError(squares[asset], means[asset], nearValueAtRisk[asset])));
+              positions.get(i),
+              means[i],
+              tailMeanStandardError(squares[i], means[i], nearValueAtRisk[i])));
     }
     return List.copyOf(contributions);
   }

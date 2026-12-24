@@ -1,6 +1,6 @@
 package io.github.ttha53777.montecore.engine.market;
 
-import io.github.ttha53777.montecore.engine.portfolio.AssetNames;
+import io.github.ttha53777.montecore.engine.portfolio.Names;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -23,7 +23,7 @@ public final class PriceHistory {
    * @param prices one row per date, each with one positive price per asset
    */
   public PriceHistory(List<String> assets, List<LocalDate> dates, double[][] prices) {
-    this.assets = AssetNames.copyOf(assets);
+    this.assets = Names.copyOf(assets, "asset");
     this.dates = List.copyOf(dates);
     if (dates.size() < 2) {
       throw new IllegalArgumentException("At least two dates are required: " + dates.size());

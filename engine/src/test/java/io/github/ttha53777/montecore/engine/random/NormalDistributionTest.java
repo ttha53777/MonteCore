@@ -43,4 +43,27 @@ class NormalDistributionTest {
       assertEquals(-1, Double.compare(below, above), "at " + boundary);
     }
   }
+
+  /** Expected values come from {@code src/test/reference/option_values.py}. */
+  @ParameterizedTest
+  @CsvSource({
+    "-Infinity, 0",
+    "-38, 2.8854283600687843e-316",
+    "-10, 7.6198530241605261e-24",
+    "-7.1, 6.2378444633315751e-13",
+    "-7, 1.279812543885835e-12",
+    "-3, 0.0013498980316300945",
+    "-1, 0.15865525393145705",
+    "-0.1, 0.46017216272297102",
+    "0, 0.5",
+    "0.5, 0.6914624612740131",
+    "2, 0.97724986805182079",
+    "7, 0.99999999999872019",
+    "7.1, 0.99999999999937622",
+    "9, 1",
+    "Infinity, 1",
+  })
+  void cdfMatchesHighPrecisionValues(double x, double expected) {
+    assertEquals(expected, NormalDistribution.cdf(x), Math.min(1e-15, 2e-8 * expected));
+  }
 }

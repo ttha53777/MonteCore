@@ -99,7 +99,7 @@ A position's contribution to expected shortfall is its mean loss over the portfo
 contributions add up to the total, which shows where risk is concentrated even when money is not.
 
 Keeping every position's loss on every candidate path would make block results grow with the number of
-assets. Instead, a block returns only the indexes of its worst paths, and those paths are simulated
+positions. Instead, a block returns only the indexes of its worst paths, and those paths are simulated
 again when contributions are requested. Counter-based random numbers make this exact and cheap. At 99%
 confidence it costs about 2% of the original processor time, on one thread.
 
@@ -112,6 +112,19 @@ Positions, models, scenarios, and price histories all name their assets. A price
 assets than the portfolio, and the right columns are selected by name. A portfolio and a model must list
 the same assets in the same order, because the order decides which random numbers each asset receives.
 Mismatches are errors, never ignored.
+
+Each position also has its own name, because a portfolio can hold a stock and several options on it. Results
+are reported by position.
+
+### Options are repriced on every path
+
+An option's loss is its value now minus its value at the horizon, from the Black-Scholes formula, with less
+time left to expiry. Multiplying the price change by the option's delta would be faster, but it understates
+the losses of option sellers, which is the case that matters most.
+
+Concentration does use delta, because it describes what a portfolio holds now rather than what it could lose.
+A portfolio whose options are hedged against small moves therefore shows little or no exposure, and can still
+lose heavily in a large move.
 
 ### Missing prices are errors
 
@@ -168,6 +181,13 @@ high and 8% too low.
 The engine therefore accepts singular matrices. A fitted model reproduces the variance of the portfolio's
 past returns. The estimates are still only as good as the history: the standard error of a volatility is at
 least its value divided by the square root of twice the number of periods.
+
+### Options
+
+- **Implied volatility stays constant in simulations.** It usually rises when prices fall, so the risk of sold
+  options is understated. Stress scenarios can change it, by the same amount for every option.
+- There is one interest rate for all maturities, and assets pay no dividends.
+- Options that expire before the horizon are rejected, because only the price at the horizon is simulated.
 
 ### Stress scenarios
 

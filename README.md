@@ -22,7 +22,8 @@ not distributed yet, and its API will change.
 | Stress tests with user-defined price shocks | Implemented |
 | Historical simulation, and loading of prices from CSV files | Implemented |
 | Estimating volatility and correlation from prices | Implemented |
-| Options, or another workload expensive enough to need several machines | [Design proposed](docs/design/options.md) |
+| European options, in every risk measure above | Implemented |
+| Worst-of options, a workload expensive enough to need several machines | [Designed](docs/design/options.md) |
 | Distributed execution, failure recovery, and scheduling | Planned |
 
 [Benchmarks](docs/benchmarks.md) can be reproduced with one command. The figures so far are provisional.
@@ -60,7 +61,7 @@ GbmModel model =
           {0, 0, 0, 1}
         });
 Portfolio portfolio =
-    new Portfolio(assets.stream().map(asset -> new Position(asset, 25_000)).toList());
+    new Portfolio(assets.stream().map(asset -> new LinearPosition(asset, 25_000)).toList());
 // 10 trading days, 99% confidence, seed 1, 1 million paths in blocks of 10,000
 SimulationJob job = new SimulationJob(model, portfolio, 10.0 / 252, 0.99, 1, 1_000_000, 10_000);
 
@@ -75,7 +76,7 @@ StressScenario crash =
 System.out.println(crash.applyTo(portfolio));
 ```
 
-The money is spread evenly, so the portfolio has the maximum of 4 effective positions. The risk is not:
+The money is spread evenly, so the portfolio has the maximum of 4 effective assets. The risk is not:
 expected shortfall is about 11,855, and the first three assets contribute 99.9% of it. The fourth
 contributes about 11. In the stress scenario, the portfolio loses 22,500: 7,500 on each of the first
 three.
@@ -84,13 +85,44 @@ VaR comes with a 95% confidence interval, and expected shortfall with its standa
 correlated geometric Brownian motion, which understates extreme losses. See
 [model limitations](docs/architecture.md#model-limitations).
 
+### Options
+
+An option's value does not move in proportion to its asset's price, so it is repriced on every path. This
+adds 500 sold puts on `TECH_A` to the same portfolio:
+
+```java
+Market market = new Market(Map.of("TECH_A", 100.0), 0.03); // current prices, risk-free rate
+List<Position> positions = new ArrayList<>();
+assets.forEach(asset -> positions.add(new LinearPosition(asset, 25_000)));
+// strike 95, expiring in 3 months, implied volatility 38%
+positions.add(
+    new EuropeanOption("TECH_A_PUT", "TECH_A", OptionType.PUT, -500, 95, 0.25, 0.38));
+Portfolio withPuts = new Portfolio(positions, market);
+
+SimulationResult withPutsResult =
+    LocalRunner.run(new SimulationJob(model, withPuts, 10.0 / 252, 0.99, 1, 1_000_000, 10_000), 4);
+System.out.println(withPutsResult.risk());
+withPutsResult.contributions().forEach(System.out::println);
+
+// The same fall in prices, without and with a rise in implied volatility from 38% to 58%.
+Map<String, Double> fall = Map.of("TECH_A", -0.3, "TECH_B", -0.3, "TECH_C", -0.3);
+System.out.println(new StressScenario("Prices only", fall).applyTo(withPuts));
+System.out.println(new StressScenario("With volatility", fall, 0.2).applyTo(withPuts));
+```
+
+Expected shortfall rises from about 11,855 to 15,881, and the puts contribute 4,111 of it. In the stress
+scenarios the loss rises from 22,500 to 32,415, or 33,148 if volatility rises as well.
+
+Simulations keep implied volatility constant, which **understates the risk of sold options**, because
+volatility usually rises when prices fall.
+
 ### Historical simulation
 
 The same portfolio can be measured against past prices instead of a model:
 
 ```java
 PriceHistory history = PriceCsv.read(Path.of("datasets/synthetic-prices.csv"));
-SimulationResult historical = HistoricalSimulation.run(portfolio, history, 0.99);
+SimulationResult historical = HistoricalSimulation.run(portfolio, history, 252, 0.99);
 
 System.out.println(historical.risk());
 
