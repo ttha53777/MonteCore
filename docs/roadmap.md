@@ -8,7 +8,7 @@ Build, formatting, static analysis, CI on two architectures, and a verified rand
 
 ## Phase 1: Single-node Monte Carlo
 
-**This is the next milestone.** Compute VaR and expected shortfall for a portfolio of linear positions
+**Implemented.** Compute VaR and expected shortfall for a portfolio of linear positions
 under correlated geometric Brownian motion, on one machine.
 
 Work, in order:
@@ -18,7 +18,7 @@ Work, in order:
    one draw per normal, which keeps draw positions fixed.
 3. Correlate normals with a Cholesky factor, rejecting invalid matrices with a clear error.
 4. Simulate one block of paths as a pure function.
-5. Merge blocks into VaR and expected shortfall, with a confidence interval for VaR.
+5. Merge blocks into VaR and expected shortfall, with the sampling error of each.
 6. Run blocks on a local thread pool.
 
 Exit criteria:
@@ -30,7 +30,7 @@ Exit criteria:
 
 ## Phase 2: Risk analysis and baseline
 
-Concentration measures, stress scenarios, historical simulation, and loading of local datasets. JMH
+**This is the next milestone.** Concentration measures, stress scenarios, historical simulation, and loading of local datasets. JMH
 benchmarks establish the single-node baseline.
 
 Exit criteria:

@@ -11,13 +11,14 @@ whether it runs on one thread or many machines, on x86-64 or ARM64, with or with
 
 ## Status
 
-**Early development. MonteCore cannot compute portfolio risk yet.**
+**Early development.** MonteCore can estimate portfolio risk on one machine, as a Java library. It is
+not distributed yet, and its API will change.
 
 | Capability | State |
 |---|---|
 | Counter-based random number generator (Philox4x64-10), checked against published vectors | Implemented |
-| Single-node Monte Carlo VaR and expected shortfall | [Next milestone](docs/roadmap.md#phase-1-single-node-monte-carlo) |
-| Concentration, historical simulation, and stress tests | Planned |
+| Multi-threaded Monte Carlo value at risk (VaR) and expected shortfall, with sampling error | Implemented |
+| Concentration, historical simulation, and stress tests | [Next milestone](docs/roadmap.md#phase-2-risk-analysis-and-baseline) |
 | Distributed execution, failure recovery, and scheduling | Planned |
 
 No performance figures are published because nothing has been benchmarked.
@@ -35,6 +36,28 @@ cd MonteCore
 
 `build` compiles with Error Prone, checks formatting, and runs the tests. To fix formatting, run
 `./gradlew spotlessApply`.
+
+## Example
+
+Estimate the 10-day, 99% risk of a portfolio holding 60,000 of one asset and 40,000 of another:
+
+```java
+GbmModel model =
+    new GbmModel(
+        new double[] {0.05, 0.03}, // expected annual growth
+        new double[] {0.20, 0.10}, // annual volatility
+        new double[][] {{1, 0.3}, {0.3, 1}}); // correlation
+Portfolio portfolio = new Portfolio(60_000, 40_000);
+SimulationJob job = new SimulationJob(model, portfolio, 10.0 / 252, 0.99, 1, 1_000_000, 10_000);
+
+RiskReport report = LocalRunner.run(job, Runtime.getRuntime().availableProcessors());
+```
+
+The last three job arguments are the seed, the number of paths, and the block size. The report contains
+VaR with a 95% confidence interval, and expected shortfall with its standard error.
+
+The model is correlated geometric Brownian motion, which understates extreme losses. See
+[model limitations](docs/architecture.md#model-limitations).
 
 ## Design
 

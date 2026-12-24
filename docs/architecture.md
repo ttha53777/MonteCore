@@ -1,7 +1,7 @@
 # Architecture
 
-This is a preliminary design. Only the random number generator in `engine` exists today. Everything
-else describes intent and may change as it is built and measured.
+This is a preliminary design. The `engine` module exists and runs jobs on one machine. The distributed
+parts describe intent and may change as they are built and measured.
 
 ## The governing invariant
 
@@ -24,7 +24,7 @@ The guarantee applies within one MonteCore version. A release may change results
 
 | Module | Responsibility | State |
 |---|---|---|
-| `engine` | Models, simulation, risk measures. Pure functions of their inputs | Contains the RNG |
+| `engine` | Models, simulation, risk measures. Pure functions of their inputs | Monte Carlo VaR and expected shortfall |
 | `protocol` | Protobuf messages and generated gRPC code | Planned |
 | `coordinator` | Job state, block leases, and result merging | Planned |
 | `worker` | Requests blocks, runs `engine`, and returns results | Planned |
@@ -45,10 +45,13 @@ change their boundaries.
 
 Traditional generators carry state, so distributing them means splitting streams or skipping ahead,
 and results easily come to depend on how work was divided. MonteCore uses Philox4x64-10, whose output
-is a pure function of a key and a counter. The planned assignment is:
+is a pure function of a key and a counter:
 
 - key: the job seed and a stream identifier, which separates independent uses of randomness
-- counter: the path index and the draw position within that path
+- counter: the position within the path, in blocks of four draws, and the path index
+
+Each draw becomes one normal value through the inverse normal CDF. Rejection methods consume a varying
+number of draws, which would make positions depend on earlier values.
 
 A worker can therefore compute path 7,000,000 without computing or knowing about any other path.
 
@@ -61,11 +64,14 @@ the reference implementation's test vectors.
 Java 17 and later define basic `double` arithmetic exactly. Two hazards remain:
 
 - **Math functions.** `Math.exp`, `Math.log`, and similar may return slightly different values on
-  different platforms. `engine` must use `StrictMath` for them. This is slower, by an amount we have
-  not yet measured.
-- **Summation order.** Floating-point addition is not associative. Values are summed in path order
-  within a block, and blocks are merged in block order. Block size is therefore part of the job
-  specification, not a tuning parameter the scheduler can adjust.
+  different platforms. `engine` must use `StrictMath` for them. The difference is real: in Temurin
+  21.0.13 on macOS, `Math.log` and `StrictMath.log` disagreed on 7% of 5 million random inputs on
+  x86-64, and on none on ARM64. A mistake can therefore pass every test on an ARM64 machine, which is
+  why CI runs on both. The cost of `StrictMath` has not been measured.
+- **Summation order.** Floating-point addition is not associative, so every sum needs a fixed order.
+  Expected shortfall is summed from the worst loss down, after merging, so blocks can be merged in any
+  order. A measure that sums over all paths would have to sum within each block and then combine
+  blocks in block order. Block size is part of the job specification to keep that possible.
 
 ### `double` rather than `BigDecimal`
 
@@ -77,7 +83,9 @@ MonteCore is not a ledger and must not be used as one.
 
 Value at risk (VaR) is a quantile, and averaging each worker's VaR does not give the portfolio's VaR.
 To find the worst *k* losses overall, each block returns at most its own worst *k*, and the
-coordinator selects from those. The result is exact, and expected shortfall comes from the same data.
+aggregator selects from those. This gives exactly the value that sorting every loss would give.
+Expected shortfall and the confidence interval for VaR come from the same data, so *k* extends slightly
+past VaR to cover the interval.
 
 *Alternative:* quantile sketches use less memory but are approximate, and many depend on merge order.
 At one million paths, all the losses together occupy 8 MB, so approximation is not justified.
