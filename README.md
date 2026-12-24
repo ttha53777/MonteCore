@@ -1,5 +1,7 @@
 # MonteCore
 
+[![CI](https://github.com/ttha53777/MonteCore/actions/workflows/ci.yml/badge.svg)](https://github.com/ttha53777/MonteCore/actions/workflows/ci.yml)
+
 MonteCore is a distributed engine for computing investment portfolio risk. It is being built to
 find hidden asset concentration, measure exposure to market shocks, and estimate the range of
 possible outcomes with large Monte Carlo simulations.
