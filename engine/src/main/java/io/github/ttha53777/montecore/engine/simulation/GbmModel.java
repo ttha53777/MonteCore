@@ -1,6 +1,7 @@
 package io.github.ttha53777.montecore.engine.simulation;
 
 import io.github.ttha53777.montecore.engine.portfolio.AssetNames;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -14,14 +15,15 @@ public final class GbmModel {
   private final List<String> assets;
   private final double[] drifts;
   private final double[] volatilities;
-  private final Cholesky correlation;
+  private final double[][] correlation;
+  private final Cholesky factor;
 
   /**
    * Creates a model in which index {@code i} of every argument describes the same asset.
    *
    * @param drifts annual, continuously compounded expected growth rates
    * @param volatilities annual volatilities of log returns, for example 0.2 for 20%
-   * @param correlation correlations of log returns; must be positive definite
+   * @param correlation correlations of log returns; may be singular, but must be consistent
    */
   public GbmModel(
       List<String> assets, double[] drifts, double[] volatilities, double[][] correlation) {
@@ -53,12 +55,28 @@ public final class GbmModel {
     }
     this.drifts = drifts.clone();
     this.volatilities = volatilities.clone();
-    this.correlation = Cholesky.ofCorrelation(correlation);
+    this.correlation = Arrays.stream(correlation).map(double[]::clone).toArray(double[][]::new);
+    this.factor = Cholesky.ofCorrelation(this.correlation);
   }
 
   /** Returns the asset names, in the order of the model's parameters. */
   public List<String> assets() {
     return assets;
+  }
+
+  /** Returns an asset's annual expected growth rate. */
+  public double drift(int asset) {
+    return drifts[asset];
+  }
+
+  /** Returns an asset's annual volatility. */
+  public double volatility(int asset) {
+    return volatilities[asset];
+  }
+
+  /** Returns the correlation of two assets' log returns. */
+  public double correlation(int first, int second) {
+    return correlation[first][second];
   }
 
   /** Returns each asset's mean log return over the horizon. */
@@ -79,7 +97,7 @@ public final class GbmModel {
     return deviations;
   }
 
-  Cholesky correlation() {
-    return correlation;
+  Cholesky factor() {
+    return factor;
   }
 }

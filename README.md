@@ -21,7 +21,8 @@ not distributed yet, and its API will change.
 | Concentration, and each position's contribution to expected shortfall | Implemented |
 | Stress tests with user-defined price shocks | Implemented |
 | Historical simulation, and loading of prices from CSV files | Implemented |
-| Estimating volatility and correlation from prices | [Next milestone](docs/roadmap.md#phase-2-risk-analysis-and-baseline) |
+| Estimating volatility and correlation from prices | Implemented |
+| Options, or another workload expensive enough to need several machines | [Planned next](docs/roadmap.md#phase-3-distributed-execution) |
 | Distributed execution, failure recovery, and scheduling | Planned |
 
 [Benchmarks](docs/benchmarks.md) can be reproduced with one command. The figures so far are provisional.
@@ -92,9 +93,22 @@ PriceHistory history = PriceCsv.read(Path.of("datasets/synthetic-prices.csv"));
 SimulationResult historical = HistoricalSimulation.run(portfolio, history, 0.99);
 
 System.out.println(historical.risk());
+
+GbmModel fitted = GbmEstimator.estimate(history.select(portfolio.assets()), 252);
+SimulationJob oneDay =
+    new SimulationJob(fitted, portfolio, 1.0 / 252, 0.99, 1, 1_000_000, 10_000);
+System.out.println(LocalRunner.run(oneDay, 4).risk());
 ```
 
-This gives the risk over one day, because the file has daily prices. The included dataset is
+Both results are for one day, because the file has daily prices. The ± values are standard errors.
+
+| 99% confidence | Value at risk | Expected shortfall |
+|---|---:|---:|
+| Historical simulation | 4,174 | 6,390 ± 1,033 |
+| Model fitted to the same prices | 4,177 | 4,759 ± 8 |
+
+The two agree on value at risk, but the model shows about 26% less loss in the tail beyond it. Its error
+of ± 8 covers sampling only, not the model being wrong. The included dataset is
 [synthetic](datasets/generate_synthetic_prices.py) and contains no real market data. The file format is
 described in [`PriceCsv`](data/src/main/java/io/github/ttha53777/montecore/data/PriceCsv.java).
 

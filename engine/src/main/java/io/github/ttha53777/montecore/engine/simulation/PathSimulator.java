@@ -37,7 +37,7 @@ final class PathSimulator implements OutcomeSource {
   @Override
   public void positionLosses(long path, double[] positionLosses) {
     random.fillNormals(path, normals);
-    job.model().correlation().correlate(normals, shocks);
+    job.model().factor().correlate(normals, shocks);
     for (int asset = 0; asset < shocks.length; asset++) {
       // StrictMath, because Math.expm1 may differ between platforms.
       double simpleReturn = StrictMath.expm1(means[asset] + deviations[asset] * shocks[asset]);

@@ -5,6 +5,19 @@ import java.util.Arrays;
 /** Lower-triangular factor of a correlation matrix, used to correlate independent normals. */
 final class Cholesky {
 
+  /**
+   * Pivots up to this size count as zero. Rounding makes the zero pivots of a singular matrix come
+   * out slightly positive or negative.
+   */
+  private static final double ZERO_PIVOT = 1e-12;
+
+  /**
+   * The largest error in a correlation that treating a pivot as zero may cause. In a valid matrix
+   * it cannot exceed the square root of the pivot, so anything larger means that the matrix is
+   * invalid.
+   */
+  private static final double MAX_CORRELATION_ERROR = 1e-6;
+
   /** Entry {@code [c][i]} is the factor's entry at row {@code c + i}, column {@code c}. */
   private final double[][] columns;
 
@@ -13,15 +26,15 @@ final class Cholesky {
   }
 
   /**
-   * Factors a correlation matrix.
+   * Factors a correlation matrix, which may be singular. Matrices estimated from fewer periods than
+   * assets always are, and so is any matrix with perfectly correlated assets.
    *
    * @throws IllegalArgumentException if the matrix is not square and symmetric with a unit
-   *     diagonal, or is not positive definite to working precision
+   *     diagonal, or if no set of assets could have these correlations
    */
   static Cholesky ofCorrelation(double[][] matrix) {
     validate(matrix);
     int size = matrix.length;
-    double smallestPivot = size * Math.ulp(1.0);
     double[][] lower = new double[size][];
     for (int row = 0; row < size; row++) {
       lower[row] = new double[row + 1];
@@ -30,16 +43,17 @@ final class Cholesky {
         for (int k = 0; k < column; k++) {
           remainder -= lower[row][k] * lower[column][k];
         }
-        if (column < row) {
-          lower[row][column] = remainder / lower[column][column];
-        } else if (remainder > smallestPivot) {
+        if (column == row && remainder > ZERO_PIVOT) {
           lower[row][row] = Math.sqrt(remainder);
-        } else {
+        } else if (column < row && lower[column][column] > 0) {
+          lower[row][column] = remainder / lower[column][column];
+        } else if (Math.abs(remainder) > MAX_CORRELATION_ERROR) {
           throw new IllegalArgumentException(
-              "Correlation matrix is not positive definite: asset "
-                  + row
-                  + " is determined by the assets before it, or the correlations are inconsistent");
+              "Correlations are inconsistent: no assets could have the correlations given for the"
+                  + " first "
+                  + (row + 1));
         }
+        // Otherwise the entry stays zero: earlier assets fully determine this one.
       }
     }
     return new Cholesky(toColumns(lower));
