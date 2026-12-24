@@ -53,7 +53,8 @@ public record SimulationJob(
     return Math.toIntExact(Math.ceilDiv(pathCount, blockSize));
   }
 
-  long firstPath(int block) {
+  /** Returns the index of a block's first path. */
+  public long firstPath(int block) {
     return (long) block * blockSize;
   }
 

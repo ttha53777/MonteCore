@@ -41,7 +41,8 @@ Exit criteria:
 
 ## Phase 3: Distributed execution
 
-**In design.** See the [proposal](design/distributed.md), which also suggests moving recovery from lost workers
+**In progress.** The `protocol` module can carry jobs and block results. See the
+[design](design/distributed.md), which also suggests moving recovery from lost workers
 from Phase 4 to this phase.
 
 This phase needed a workload expensive enough to benefit. [Measurements](design/options.md#gate-result) show

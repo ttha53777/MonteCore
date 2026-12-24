@@ -12,7 +12,8 @@ public final class Portfolio {
   private final List<Position> positions;
   private final List<String> positionNames;
   private final List<String> assets;
-  private final double riskFreeRate;
+  private final Market market;
+  private final Optional<PricingSettings> pricing;
 
   /** Current price of each asset, or NaN if it is not known because no option needs it. */
   private final double[] prices;
@@ -52,7 +53,8 @@ public final class Portfolio {
     this.assets =
         Names.copyOf(
             positions.stream().flatMap(p -> p.assets().stream()).distinct().toList(), "asset");
-    this.riskFreeRate = market.riskFreeRate();
+    this.market = market;
+    this.pricing = pricing;
     this.prices =
         assets.stream().mapToDouble(a -> market.prices().getOrDefault(a, Double.NaN)).toArray();
     this.assetIndexes =
@@ -102,7 +104,7 @@ public final class Portfolio {
                 option.strike(),
                 option.yearsToExpiry() - elapsedYears,
                 option.impliedVolatility() + volatilityChange,
-                riskFreeRate);
+                market.riskFreeRate());
       }
       case WorstOfOption option ->
           option.notional()
@@ -110,7 +112,7 @@ public final class Portfolio {
                   performances(position, option, returns),
                   option.yearsToExpiry() - elapsedYears,
                   volatilityChange,
-                  riskFreeRate);
+                  market.riskFreeRate());
       case LinearPosition linear ->
           throw new IllegalArgumentException(linear.name() + " is not an option");
     };
@@ -126,6 +128,21 @@ public final class Portfolio {
               / option.underlyings().get(i).referencePrice();
     }
     return performances;
+  }
+
+  /** Returns the positions, in the order they were given. */
+  public List<Position> positions() {
+    return positions;
+  }
+
+  /** Returns the market that the portfolio was created with. */
+  public Market market() {
+    return market;
+  }
+
+  /** Returns the settings for positions that are valued by simulation, if they were given. */
+  public Optional<PricingSettings> pricingSettings() {
+    return pricing;
   }
 
   /** Returns the position names, in the order the positions were given. */
@@ -169,11 +186,12 @@ public final class Portfolio {
                         option.strike(),
                         option.yearsToExpiry(),
                         option.impliedVolatility(),
-                        riskFreeRate);
+                        market.riskFreeRate());
         case WorstOfOption option -> {
           double[] performances = performances(position, option, new double[assets.size()]);
           double[] perUnit =
-              pricers[position].exposures(performances, option.yearsToExpiry(), riskFreeRate);
+              pricers[position].exposures(
+                  performances, option.yearsToExpiry(), market.riskFreeRate());
           for (int i = 0; i < indexes.length; i++) {
             exposures[indexes[i]] += option.notional() * perUnit[i];
           }

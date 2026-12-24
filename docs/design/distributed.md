@@ -1,6 +1,7 @@
 # Design: distributed execution
 
-**Status: proposed.** Nothing here is implemented. The [decisions](#decisions) at the end need approval.
+**Status: in progress.** The messages that carry jobs and results are implemented. Nothing runs on several
+machines yet. The [decisions](#decisions) at the end need approval.
 
 ## What this is for
 
@@ -57,16 +58,18 @@ Workers start every call, so only the coordinator needs an open port.
 
 ### Message sizes
 
-These are calculated, not measured. A result needs at most 11 bytes per path it returns.
+These are calculated. A result needs at most 11 bytes per path it returns, which a test checks for one block of
+100,000 paths.
 
 | Message | Size |
 |---|---:|
 | Result, 1,000-path block | at most 10 KB |
 | All results, 1 million paths at 99% confidence | about 10 MB |
-| Job with 1,000 assets | about 8 MB, nearly all of it correlations |
+| Job with 1,000 assets | about 4 MB, nearly all of it correlations |
 
-gRPC's default limit is 4 MB, so it will be raised to 64 MB, which is enough for about 2,800 assets. A job
-that could exceed the limit is rejected before it starts.
+Correlation matrices are symmetric, so only the half below the diagonal is sent. gRPC's default limit is 4 MB, so
+it will be raised to 64 MB, which is enough for about 4,000 assets. A job that could exceed the limit is
+rejected before it starts.
 
 This also answers an open question in the architecture. Price histories never need to reach workers, because
 only the fitted model is sent. Historical simulation is fast and stays on one machine.

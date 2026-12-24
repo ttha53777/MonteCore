@@ -3,6 +3,7 @@ package io.github.ttha53777.montecore.engine.portfolio;
 import io.github.ttha53777.montecore.engine.pricing.OptionType;
 import io.github.ttha53777.montecore.engine.pricing.WorstOfPricer;
 import io.github.ttha53777.montecore.engine.random.Cholesky;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -21,6 +22,7 @@ public final class WorstOfOption implements Position {
   private final double yearsToExpiry;
   private final List<Underlying> underlyings;
   private final List<String> assets;
+  private final double[][] correlation;
   private final Cholesky factor;
 
   /**
@@ -61,7 +63,8 @@ public final class WorstOfOption implements Position {
               + " assets: "
               + correlation.length);
     }
-    this.factor = Cholesky.ofCorrelation(correlation);
+    this.correlation = Arrays.stream(correlation).map(double[]::clone).toArray(double[][]::new);
+    this.factor = Cholesky.ofCorrelation(this.correlation);
   }
 
   @Override
@@ -72,6 +75,21 @@ public final class WorstOfOption implements Position {
   @Override
   public List<String> assets() {
     return assets;
+  }
+
+  /** Returns whether the option is a call or a put. */
+  public OptionType type() {
+    return type;
+  }
+
+  /** Returns the performance at which the option starts to pay. */
+  public double strike() {
+    return strike;
+  }
+
+  /** Returns the correlation used to value the option, by position in {@link #underlyings()}. */
+  public double correlation(int first, int second) {
+    return correlation[first][second];
   }
 
   /** Returns the amount that performance is multiplied by. */
