@@ -42,7 +42,9 @@ Exit criteria:
 ## Phase 3: Distributed execution
 
 Before this phase starts, the engine needs a workload that is expensive enough to benefit. Today's simple
-positions run quickly on one machine. The likely choice is options that are repriced on every path.
+positions run quickly on one machine. The
+[proposed design](design/options.md) adds options in two steps, the second of which needs that much
+computation.
 
 The `protocol`, `coordinator`, and `worker` modules, with gRPC communication, pull-based leases, and a
 Docker Compose cluster.

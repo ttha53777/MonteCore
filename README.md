@@ -22,7 +22,7 @@ not distributed yet, and its API will change.
 | Stress tests with user-defined price shocks | Implemented |
 | Historical simulation, and loading of prices from CSV files | Implemented |
 | Estimating volatility and correlation from prices | Implemented |
-| Options, or another workload expensive enough to need several machines | [Planned next](docs/roadmap.md#phase-3-distributed-execution) |
+| Options, or another workload expensive enough to need several machines | [Design proposed](docs/design/options.md) |
 | Distributed execution, failure recovery, and scheduling | Planned |
 
 [Benchmarks](docs/benchmarks.md) can be reproduced with one command. The figures so far are provisional.
