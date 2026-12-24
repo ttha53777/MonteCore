@@ -1,4 +1,4 @@
-package io.github.ttha53777.montecore.engine.montecarlo;
+package io.github.ttha53777.montecore.engine.portfolio;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;

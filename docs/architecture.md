@@ -133,6 +133,9 @@ test against, not because it describes markets well. It understates extreme loss
 volatility and correlation are constant. Historical simulation and heavier-tailed models are planned
 for that reason. Reports must state the model used and the sampling error of the estimate.
 
+Stress scenarios apply exactly the price changes they are given. They do not estimate how likely a move
+is, or how it would spread: if only equities are shocked, every other asset is assumed to stay still.
+
 ## Security
 
 The first distributed version will assume a trusted private network. Authentication and transport

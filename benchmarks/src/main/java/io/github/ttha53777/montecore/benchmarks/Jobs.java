@@ -1,8 +1,8 @@
 package io.github.ttha53777.montecore.benchmarks;
 
 import io.github.ttha53777.montecore.engine.montecarlo.GbmModel;
-import io.github.ttha53777.montecore.engine.montecarlo.Portfolio;
 import io.github.ttha53777.montecore.engine.montecarlo.SimulationJob;
+import io.github.ttha53777.montecore.engine.portfolio.Portfolio;
 import java.util.Arrays;
 
 /** Synthetic jobs with every pair of assets correlated, so no work can be skipped. */
