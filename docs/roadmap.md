@@ -41,11 +41,12 @@ Exit criteria:
 
 ## Phase 3: Distributed execution
 
-Before this phase starts, the engine needs a workload that is expensive enough to benefit. Today's positions
-run quickly on one machine. The [options design](design/options.md) has two steps. Both are
-implemented. [Measurements](design/options.md#gate-result) show that one machine still handles 50 worst-of
-options in seconds at ordinary precision, and in minutes at one million paths. Whether that justifies this
-phase is an open decision.
+**In design.** See the [proposal](design/distributed.md), which also suggests moving recovery from lost workers
+from Phase 4 to this phase.
+
+This phase needed a workload expensive enough to benefit. [Measurements](design/options.md#gate-result) show
+that one machine handles 50 worst-of options in seconds at ordinary precision, and in minutes at one million
+paths. A cluster will therefore pay off only for much larger portfolios or higher precision.
 
 The `protocol`, `coordinator`, and `worker` modules, with gRPC communication, pull-based leases, and a
 Docker Compose cluster.
