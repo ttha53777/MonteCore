@@ -41,16 +41,15 @@ Exit criteria:
 
 ## Phase 3: Distributed execution
 
-**In progress.** The `protocol` module can carry jobs and block results. See the
-[design](design/distributed.md), which also suggests moving recovery from lost workers
-from Phase 4 to this phase.
+**In progress.** Jobs run on workers over gRPC, and survive losing them. The Docker Compose cluster and the
+measurements remain. See the [design](design/distributed.md).
 
 This phase needed a workload expensive enough to benefit. [Measurements](design/options.md#gate-result) show
 that one machine handles 50 worst-of options in seconds at ordinary precision, and in minutes at one million
 paths. A cluster will therefore pay off only for much larger portfolios or higher precision.
 
-The `protocol`, `coordinator`, and `worker` modules, with gRPC communication, pull-based leases, and a
-Docker Compose cluster.
+The `protocol`, `coordinator`, and `worker` modules, with gRPC communication, recovery from lost
+workers, and a Docker Compose cluster.
 
 Exit criteria:
 
@@ -59,7 +58,8 @@ Exit criteria:
 
 ## Phase 4: Failure recovery
 
-Lease expiry, retries, duplicate detection, and coordinator restart from a durable log.
+Coordinator restart from a durable log, and harsher tests of failing workers. Recovery from lost workers moved
+to Phase 3, because one would otherwise have hung a job.
 
 Exit criteria:
 

@@ -11,8 +11,8 @@ whether it runs on one thread or many machines, on x86-64 or ARM64, with or with
 
 ## Status
 
-**Early development.** MonteCore can estimate portfolio risk on one machine, as a Java library. It is
-not distributed yet, and its API will change.
+**Early development.** MonteCore is a Java library that estimates portfolio risk on one machine. It can also
+spread a job over several, but that is new and has only been tested on one. Its API will change.
 
 | Capability | State |
 |---|---|
@@ -24,7 +24,8 @@ not distributed yet, and its API will change.
 | Estimating volatility and correlation from prices | Implemented |
 | European options, in every risk measure above | Implemented |
 | Options on the worst performer of several assets, priced by simulation | Implemented |
-| Distributed execution, failure recovery, and scheduling | Planned |
+| Running a job on several machines, with recovery from lost workers | Tested on one machine only |
+| Resuming after losing the coordinator, and scheduling several jobs | Planned |
 
 [Benchmarks](docs/benchmarks.md) can be reproduced with one command. The figures so far are provisional.
 
@@ -179,11 +180,35 @@ of ± 8 covers sampling only, not the model being wrong. The included dataset is
 [synthetic](datasets/generate_synthetic_prices.py) and contains no real market data. The file format is
 described in [`PriceCsv`](data/src/main/java/io/github/ttha53777/montecore/data/PriceCsv.java).
 
+## Run on several machines
+
+Start a worker on each machine, with the address where your program will listen. Workers wait for it, and then
+serve one job after another.
+
+```sh
+./gradlew :worker:installDist
+worker/build/install/worker/bin/worker 10.0.0.5 7070
+```
+
+Your program then replaces `LocalRunner.run(job, threads)` with this, which gives exactly the same result:
+
+```java
+SimulationResult result = ClusterRunner.run(job, new InetSocketAddress("10.0.0.5", 7070));
+```
+
+If a worker is lost, others repeat its work. Every machine must have the same version of the source code.
+
+**Use this only on a trusted private network.** There is no authentication or encryption, so anyone who can
+reach the address can read the portfolio and send false results.
+
+Most jobs do not need it. One million simple paths take well under a second on one machine, and a cluster would be
+slower. No speedup has been measured on real machines yet.
+
 ## Design
 
 Financial computation and distributed execution are kept separate. The `engine` module is pure
-computation with no I/O and no runtime dependencies. Distributed modules will call it, and it will
-never know they exist.
+computation with no I/O and no runtime dependencies. The distributed modules call it, and it does
+not know they exist.
 
 - [Architecture](docs/architecture.md): invariants, design decisions, and their trade-offs
 - [Roadmap](docs/roadmap.md): phases and the criteria for finishing each one

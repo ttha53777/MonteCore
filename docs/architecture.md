@@ -1,7 +1,7 @@
 # Architecture
 
-This is a preliminary design. Jobs run on one machine. The distributed
-parts describe intent and may change as they are built and measured.
+Jobs run on one machine or on several. The distributed parts are new, have only been tested on one machine, and
+may change as they are measured.
 
 ## The governing invariant
 
@@ -17,19 +17,19 @@ The guarantee applies within one MonteCore version. A release may change results
 ## Modules
 
 ```
-  coordinator ----> protocol <---- worker        only protocol exists
+  coordinator ----> protocol <---- worker
        |               |              |
-       +----------> engine <----------+          exists
+       +----------> engine <----------+
 ```
 
-| Module | Responsibility | State |
-|---|---|---|
-| `engine` | Models, simulation, risk measures. Pure functions of their inputs | Exists |
-| `data` | Reads local files into the engine's types | Exists |
-| `benchmarks` | JMH benchmarks. Development only | Exists |
-| `protocol` | Protobuf messages, and their conversion to and from the engine's types | Exists |
-| `coordinator` | Job state, block leases, and result merging | Planned |
-| `worker` | Requests blocks, runs `engine`, and returns results | Planned |
+| Module | Responsibility |
+|---|---|
+| `engine` | Models, simulation, risk measures. Pure functions of their inputs |
+| `data` | Reads local files into the engine's types |
+| `benchmarks` | JMH benchmarks. Development only |
+| `protocol` | Protobuf messages, and their conversion to and from the engine's types |
+| `coordinator` | Hands out blocks and merges their results |
+| `worker` | Requests blocks, runs `engine`, and returns results |
 
 `engine` performs no I/O, reads no clock, and has no runtime dependencies. gRPC types stay out of it,
 so the financial code can be tested, benchmarked, and embedded without a cluster. A module is added
@@ -135,20 +135,30 @@ lose heavily in a large move.
 The CSV reader does not fill gaps. Repeating the previous price would invent a day without risk, and
 dropping the day would hide a real move. Whoever prepares the data must decide.
 
-### Pull-based leases
+### Unfinished blocks are repeated, not leased
 
-Workers request blocks when they have capacity, and each lease expires if it is not completed. Fast
-workers naturally do more, and the coordinator does not need to model worker load.
+Workers ask for a block when they have a free thread, so fast workers naturally do more. Once every block has
+been handed out, idle workers receive unfinished ones again, starting with those handed out longest ago. The
+first result for a block counts.
 
-A block may run more than once, for example when a slow worker's lease expires. That is safe because
-execution is deterministic: the coordinator keeps the first result for each block ID. If a duplicate
-ever differs, reproducibility has been broken and the job must fail loudly.
+Nothing needs to detect that a worker is dead, disconnected, or slow, so there are no timeouts to tune. This is
+safe because execution is deterministic. If two results for a block ever differ, reproducibility has been
+broken and the job fails. See the [design](design/distributed.md#when-a-worker-is-lost).
 
-### One coordinator
+*Alternative:* leases that expire. In a simulation of the scheduler they were never better, and much worse when
+the lease did not suit the block time. *Cost:* some blocks at the end of every job run more than once.
 
-The first distributed version will have a single coordinator, whose loss ends the job. The next step
-is a durable log of completed blocks, so a restarted coordinator can resume. Replicated consensus is
-out of scope: re-running a deterministic job is cheaper than operating a consensus system.
+### Workers must have the same source code
+
+A different version of the engine could give plausible results that differ in a few bits. The build computes a
+digest of the engine's and protocol's source, and the coordinator refuses workers with another digest.
+
+### One coordinator, inside the caller's program
+
+`ClusterRunner.run` is called like `LocalRunner.run`, and the job ends if that program does. A service that
+accepts jobs would need an API, storage, and a job format, which can be added around it if they are needed.
+The next step is a durable log of completed blocks, so a restarted coordinator can resume. Replicated consensus
+is out of scope: re-running a deterministic job is cheaper than operating a consensus system.
 
 ### When distribution is worthwhile
 
@@ -203,11 +213,11 @@ is, or how it would spread: if only equities are shocked, every other asset is a
 
 ## Security
 
-The first distributed version will assume a trusted private network. Authentication and transport
-encryption are required before it can be recommended for any other environment.
+Distributed execution assumes a trusted private network. Anyone who can reach the coordinator can read the
+portfolio and send false results. Authentication and transport encryption are required before it can be
+recommended for any other environment.
 
 ## Open questions
 
 - What does `StrictMath` cost on x86-64, and does it matter?
 - What block size balances scheduling overhead against work lost when a worker fails?
-- How should large market datasets reach workers: with the job, or by content hash from local storage?

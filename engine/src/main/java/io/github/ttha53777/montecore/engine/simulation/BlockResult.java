@@ -25,8 +25,7 @@ public final class BlockResult {
       throw new IllegalArgumentException(
           "Block " + block + " is not one of the job's " + job.blockCount() + " blocks");
     }
-    int limit = job.tailRanks().lower();
-    int expected = Math.min(job.pathsInBlock(block), limit);
+    int expected = job.resultPathsInBlock(block);
     if (paths.length != expected || losses.length != expected) {
       throw new IllegalArgumentException(
           "Block "
@@ -40,7 +39,7 @@ public final class BlockResult {
     }
     long end = job.firstPath(block) + job.pathsInBlock(block);
     long lowest = job.firstPath(block);
-    WorstPaths worst = new WorstPaths(limit);
+    WorstPaths worst = new WorstPaths(expected);
     for (int i = 0; i < expected; i++) {
       if (paths[i] < lowest || paths[i] >= end) {
         throw new IllegalArgumentException(

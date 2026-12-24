@@ -1,0 +1,50 @@
+// The calls that workers make to a coordinator.
+syntax = "proto3";
+
+package montecore;
+
+import "montecore/job.proto";
+
+option java_multiple_files = true;
+option java_package = "io.github.ttha53777.montecore.protocol.message";
+
+service Coordinator {
+  // Fails with FAILED_PRECONDITION if the worker was built from different source code.
+  rpc GetJob(GetJobRequest) returns (GetJobResponse);
+
+  // Returns a block to simulate. It may be one that another worker has not finished yet.
+  rpc GetBlock(GetBlockRequest) returns (GetBlockResponse);
+
+  rpc PutResult(PutResultRequest) returns (PutResultResponse);
+}
+
+message GetJobRequest {
+  // See SourceDigest.
+  string source_digest = 1;
+}
+
+message GetJobResponse {
+  // Different for every run, even of the same job.
+  string job_id = 1;
+  JobMessage job = 2;
+}
+
+message GetBlockRequest {
+  string job_id = 1;
+}
+
+message GetBlockResponse {
+  // Absent if the job is over, or is not this coordinator's.
+  optional int32 block = 1;
+}
+
+message PutResultRequest {
+  string job_id = 1;
+  oneof outcome {
+    BlockResultMessage result = 2;
+    // Why the block cannot be simulated on any machine.
+    string error = 3;
+  }
+}
+
+message PutResultResponse {}
