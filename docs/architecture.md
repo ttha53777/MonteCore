@@ -1,0 +1,123 @@
+# Architecture
+
+This is a preliminary design. Only the random number generator in `engine` exists today. Everything
+else describes intent and may change as it is built and measured.
+
+## The governing invariant
+
+> A job's result is a function of its specification: portfolio, market data, model parameters, seed,
+> path count, and block size.
+
+Worker count, scheduling order, retries, thread count, and CPU architecture must not affect a single
+bit of the result. This makes risk figures auditable, and it makes failure recovery simple: any piece
+of work can be repeated anywhere, at any time, with the same answer.
+
+The guarantee applies within one MonteCore version. A release may change results if it says so.
+
+## Modules
+
+```
+  coordinator ----> protocol <---- worker        planned
+       |                              |
+       +----------> engine <----------+          exists
+```
+
+| Module | Responsibility | State |
+|---|---|---|
+| `engine` | Models, simulation, risk measures. Pure functions of their inputs | Contains the RNG |
+| `protocol` | Protobuf messages and generated gRPC code | Planned |
+| `coordinator` | Job state, block leases, and result merging | Planned |
+| `worker` | Requests blocks, runs `engine`, and returns results | Planned |
+
+`engine` performs no I/O, reads no clock, and has no runtime dependencies. gRPC types stay out of it,
+so the financial code can be tested, benchmarked, and embedded without a cluster. A module is added
+when there is working code to put in it.
+
+## Units of work
+
+A **path** is one simulated outcome. A **block** is a fixed, contiguous range of paths, and is the
+unit of execution, retry, and merging. A scheduler may assign several blocks at once, but it may not
+change their boundaries.
+
+## Design decisions
+
+### Counter-based random numbers
+
+Traditional generators carry state, so distributing them means splitting streams or skipping ahead,
+and results easily come to depend on how work was divided. MonteCore uses Philox4x64-10, whose output
+is a pure function of a key and a counter. The planned assignment is:
+
+- key: the job seed and a stream identifier, which separates independent uses of randomness
+- counter: the path index and the draw position within that path
+
+A worker can therefore compute path 7,000,000 without computing or knowing about any other path.
+
+*Alternative:* the JDK's splittable generators need no code of ours, but give no direct access to the
+numbers for an arbitrary path. *Cost:* we maintain about 50 lines of generator code, checked against
+the reference implementation's test vectors.
+
+### Reproducible floating point
+
+Java 17 and later define basic `double` arithmetic exactly. Two hazards remain:
+
+- **Math functions.** `Math.exp`, `Math.log`, and similar may return slightly different values on
+  different platforms. `engine` must use `StrictMath` for them. This is slower, by an amount we have
+  not yet measured.
+- **Summation order.** Floating-point addition is not associative. Values are summed in path order
+  within a block, and blocks are merged in block order. Block size is therefore part of the job
+  specification, not a tuning parameter the scheduler can adjust.
+
+### `double` rather than `BigDecimal`
+
+Risk figures are statistical estimates, and at practical path counts their sampling error is far
+larger than `double` rounding error. `BigDecimal` would cost much more without improving the answer.
+MonteCore is not a ledger and must not be used as one.
+
+### Global tail risk
+
+Value at risk (VaR) is a quantile, and averaging each worker's VaR does not give the portfolio's VaR.
+To find the worst *k* losses overall, each block returns at most its own worst *k*, and the
+coordinator selects from those. The result is exact, and expected shortfall comes from the same data.
+
+*Alternative:* quantile sketches use less memory but are approximate, and many depend on merge order.
+At one million paths, all the losses together occupy 8 MB, so approximation is not justified.
+
+### Pull-based leases
+
+Workers request blocks when they have capacity, and each lease expires if it is not completed. Fast
+workers naturally do more, and the coordinator does not need to model worker load.
+
+A block may run more than once, for example when a slow worker's lease expires. That is safe because
+execution is deterministic: the coordinator keeps the first result for each block ID. If a duplicate
+ever differs, reproducibility has been broken and the job must fail loudly.
+
+### One coordinator
+
+The first distributed version will have a single coordinator, whose loss ends the job. The next step
+is a durable log of completed blocks, so a restarted coordinator can resume. Replicated consensus is
+out of scope: re-running a deterministic job is cheaper than operating a consensus system.
+
+### When distribution is worthwhile
+
+Many simple portfolios fit comfortably on one machine. Distribution is justified by expensive
+revaluation, many scenarios, or very large path counts. Cluster performance will be compared with the
+best multi-threaded single-node result, not only with a one-worker cluster, which would hide the
+overhead of distribution itself.
+
+## Model limitations
+
+The first model will be correlated geometric Brownian motion because it has closed-form results to
+test against, not because it describes markets well. It understates extreme losses and assumes that
+volatility and correlation are constant. Historical simulation and heavier-tailed models are planned
+for that reason. Reports must state the model used and the sampling error of the estimate.
+
+## Security
+
+The first distributed version will assume a trusted private network. Authentication and transport
+encryption are required before it can be recommended for any other environment.
+
+## Open questions
+
+- What does `StrictMath` cost in a realistic simulation, and does it matter?
+- What block size balances scheduling overhead against work lost when a worker fails?
+- How should large market datasets reach workers: with the job, or by content hash from local storage?
