@@ -1,5 +1,7 @@
 package io.github.ttha53777.montecore.engine.montecarlo;
 
+import io.github.ttha53777.montecore.engine.portfolio.Portfolio;
+
 /**
  * Everything that determines a simulation's result. Equal inputs give bit-identical results on any
  * machine and any number of threads.

@@ -20,6 +20,8 @@ dependencies {
 }
 
 tasks.withType<JavaCompile>().configureEach {
+    // Otherwise a build that also formats could compile a file while it is being rewritten.
+    mustRunAfter("spotlessApply")
     options.encoding = "UTF-8"
     options.compilerArgs.addAll(listOf("-Xlint:all", "-Werror"))
     options.errorprone.excludedPaths = ".*/build/generated/.*"

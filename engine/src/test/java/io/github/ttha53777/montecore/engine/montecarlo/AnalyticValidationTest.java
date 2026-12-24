@@ -3,6 +3,7 @@ package io.github.ttha53777.montecore.engine.montecarlo;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.ttha53777.montecore.engine.portfolio.Portfolio;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 

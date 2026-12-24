@@ -1,13 +1,13 @@
-package io.github.ttha53777.montecore.engine.montecarlo;
+package io.github.ttha53777.montecore.engine.portfolio;
 
-/** Linear positions, held unchanged over the simulation horizon. */
+/** Linear positions, held unchanged while risk is measured. */
 public final class Portfolio {
 
   private final double[] marketValues;
 
   /**
-   * Creates a portfolio from the current market value of each position, in one currency and in the
-   * model's asset order. Short positions are negative.
+   * Creates a portfolio from the current market value of each position, in one currency. Models and
+   * scenarios identify assets by their position in this order. Short positions are negative.
    */
   public Portfolio(double... marketValues) {
     for (int i = 0; i < marketValues.length; i++) {
@@ -24,7 +24,8 @@ public final class Portfolio {
     return marketValues.length;
   }
 
-  double marketValue(int asset) {
+  /** Returns the market value of a position, which is negative if it is short. */
+  public double marketValue(int asset) {
     return marketValues[asset];
   }
 }

@@ -19,7 +19,8 @@ not distributed yet, and its API will change.
 | Counter-based random number generator (Philox4x64-10), checked against published vectors | Implemented |
 | Multi-threaded Monte Carlo value at risk (VaR) and expected shortfall, with sampling error | Implemented |
 | Concentration, and each position's contribution to expected shortfall | Implemented |
-| Stress tests and historical simulation | [Next milestone](docs/roadmap.md#phase-2-risk-analysis-and-baseline) |
+| Stress tests with user-defined price shocks | Implemented |
+| Local datasets and historical simulation | [Next milestone](docs/roadmap.md#phase-2-risk-analysis-and-baseline) |
 | Distributed execution, failure recovery, and scheduling | Planned |
 
 [Benchmarks](docs/benchmarks.md) can be reproduced with one command. The figures so far are provisional.
@@ -63,11 +64,15 @@ SimulationResult result = LocalRunner.run(job, Runtime.getRuntime().availablePro
 System.out.println(Concentration.of(portfolio));
 System.out.println(result.risk());
 result.contributions().forEach(System.out::println);
+
+StressScenario crash = new StressScenario("Equities -30%", -0.3, -0.3, -0.3, 0);
+System.out.println(crash.applyTo(portfolio));
 ```
 
 The money is spread evenly, so the portfolio has the maximum of 4 effective positions. The risk is not:
 expected shortfall is about 11,855, and the first three assets contribute 99.9% of it. The fourth
-contributes about 11.
+contributes about 11. In the stress scenario, the portfolio loses 22,500: 7,500 on each of the first
+three.
 
 VaR comes with a 95% confidence interval, and expected shortfall with its standard error. The model is
 correlated geometric Brownian motion, which understates extreme losses. See
