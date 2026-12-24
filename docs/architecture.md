@@ -101,7 +101,7 @@ contributions add up to the total, which shows where risk is concentrated even w
 Keeping every position's loss on every candidate path would make block results grow with the number of
 positions. Instead, a block returns only the indexes of its worst paths, and those paths are simulated
 again when contributions are requested. Counter-based random numbers make this exact and cheap. At 99%
-confidence it costs about 2% of the original processor time, on one thread.
+confidence it costs about 1% of the original processor time, and it can use several threads.
 
 Paths with equal losses can have different contributions, so ties are broken by path index. Otherwise
 the result would depend on the order in which blocks finish.
@@ -121,6 +121,10 @@ are reported by position.
 An option's loss is its value now minus its value at the horizon, from the Black-Scholes formula, with less
 time left to expiry. Multiplying the price change by the option's delta would be faster, but it understates
 the losses of option sellers, which is the case that matters most.
+
+Options on the worst of several assets have no general formula. Each price is an average over simulated
+outcomes, and every price reuses the same random numbers. That is faster and, for differences between prices,
+at least as accurate as new numbers for each price. See the [design](design/options.md).
 
 Concentration does use delta, because it describes what a portfolio holds now rather than what it could lose.
 A portfolio whose options are hedged against small moves therefore shows little or no exposure, and can still
@@ -186,6 +190,9 @@ least its value divided by the square root of twice the number of periods.
 
 - **Implied volatility stays constant in simulations.** It usually rises when prices fall, so the risk of sold
   options is understated. Stress scenarios can change it, by the same amount for every option.
+- **Standard errors exclude pricing error.** Positions priced by simulation have an error that depends on the
+  number of pricing paths. Running again with another pricing seed shows its size.
+- The correlations used to price worst-of options stay constant, even in stress scenarios.
 - There is one interest rate for all maturities, and assets pay no dividends.
 - Options that expire before the horizon are rejected, because only the price at the horizon is simulated.
 

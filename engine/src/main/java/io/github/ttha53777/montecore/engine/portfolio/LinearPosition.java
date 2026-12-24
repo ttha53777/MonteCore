@@ -1,5 +1,7 @@
 package io.github.ttha53777.montecore.engine.portfolio;
 
+import java.util.List;
+
 /**
  * A holding whose value moves in proportion to the asset's price, such as a stock.
  *
@@ -18,5 +20,10 @@ public record LinearPosition(String name, String asset, double marketValue) impl
   /** Creates a position that is named after its asset. */
   public LinearPosition(String asset, double marketValue) {
     this(asset, asset, marketValue);
+  }
+
+  @Override
+  public List<String> assets() {
+    return List.of(asset);
   }
 }

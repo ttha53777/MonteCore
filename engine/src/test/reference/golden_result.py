@@ -4,12 +4,12 @@ Shares no code with the engine: Philox uses Python integers, and the simulation 
 mpmath. The results should agree with the golden values to at least 12 significant digits. They are not
 bit-identical, because the engine rounds each step to double precision.
 
-Usage: pip install mpmath && python golden_result.py    (takes about a minute)
+Usage: pip install mpmath && python golden_result.py    (takes a few minutes)
 """
 
 from math import ceil, floor
 
-from mpmath import erfinv, expm1, mp, mpf, sqrt
+from mpmath import erfinv, exp, expm1, log, mp, mpf, sqrt
 
 from option_values import value
 
@@ -29,6 +29,20 @@ OPTIONS = [
     ("PUT", 0, 100, -5, 95, mpf("0.25"), "0.3"),
     ("CALL", 2, 50, 3, 52, YEARS, "0.4"),
 ]
+# A sold worst-of put, priced by simulation. Its random stream is one more than its place in the portfolio.
+WORST_OF_ASSETS = [0, 2, 4]
+WORST_OF_PERFORMANCES = [mpf(1), mpf(1), mpf(21) / 20]
+WORST_OF_VOLATILITIES = [mpf("0.3"), mpf("0.4"), mpf("0.35")]
+WORST_OF_CORRELATION = [
+    [mpf(1), mpf("0.5"), mpf("0.3")],
+    [mpf("0.5"), mpf(1), mpf("0.4")],
+    [mpf("0.3"), mpf("0.4"), mpf(1)],
+]
+WORST_OF_NOTIONAL = -600
+WORST_OF_STRIKE = mpf("0.95")
+WORST_OF_YEARS = mpf("0.25")
+PRICING_PATHS = 64
+WORST_OF_STREAM = 6
 ASSETS = range(5)
 CORRELATION = [
     [mpf(1) if i == j else mpf(1) / 2 ** (abs(i - j) + 1) for j in ASSETS] for i in ASSETS
@@ -47,8 +61,9 @@ def philox(key, counter):
 
 
 def cholesky(matrix):
-    lower = [[mpf(0)] * 5 for _ in ASSETS]
-    for i in ASSETS:
+    size = len(matrix)
+    lower = [[mpf(0)] * size for _ in range(size)]
+    for i in range(size):
         for j in range(i + 1):
             rest = matrix[i][j] - sum(lower[i][k] * lower[j][k] for k in range(j))
             lower[i][j] = sqrt(rest) if i == j else rest / lower[j][j]
@@ -69,8 +84,31 @@ def option_loss(option, asset_return):
     return quantity * (value(kind, price, strike, years, volatility, RATE) - final)
 
 
-def position_losses(path, lower):
-    """Returns the losses of the five linear positions, followed by those of the options."""
+def pricing_shocks():
+    lower = cholesky(WORST_OF_CORRELATION)
+    shocks = []
+    for path in range(PRICING_PATHS):
+        z = [normal(word) for word in philox((SEED, WORST_OF_STREAM), (0, path, 0, 0))[:3]]
+        shocks.append([sum(lower[i][j] * z[j] for j in range(i + 1)) for i in range(3)])
+    return shocks
+
+
+def worst_of_value(asset_returns, years, shocks):
+    rate = mpf(RATE)
+    means = [
+        log(p * (1 + r)) + (rate - v * v / 2) * years
+        for p, r, v in zip(WORST_OF_PERFORMANCES, asset_returns, WORST_OF_VOLATILITIES)
+    ]
+    deviations = [v * sqrt(years) for v in WORST_OF_VOLATILITIES]
+    total = mpf(0)
+    for shock in shocks:
+        worst = min(m + d * z for m, d, z in zip(means, deviations, shock))
+        total += max(WORST_OF_STRIKE - exp(worst), 0)
+    return WORST_OF_NOTIONAL * exp(-rate * years) * total / len(shocks)
+
+
+def position_losses(path, lower, shocks, worst_of_now):
+    """Returns the losses of the five linear positions, followed by the European options and the worst-of put."""
     words = philox((SEED, 0), (0, path, 0, 0)) + philox((SEED, 0), (1, path, 0, 0))
     z = [normal(word) for word in words[:5]]
     returns = []
@@ -80,6 +118,9 @@ def position_losses(path, lower):
         returns.append(expm1(mean + VOLATILITIES[i] * sqrt(YEARS) * shock))
     return [-VALUES[i] * returns[i] for i in ASSETS] + [
         option_loss(option, returns[option[1]]) for option in OPTIONS
+    ] + [
+        worst_of_now
+        - worst_of_value([returns[i] for i in WORST_OF_ASSETS], WORST_OF_YEARS - YEARS, shocks)
     ]
 
 
@@ -114,9 +155,12 @@ def report(title, paths):
 
 def main():
     lower = cholesky(CORRELATION)
-    paths = [position_losses(path, lower) for path in range(PATHS)]
+    shocks = pricing_shocks()
+    now = worst_of_value([0, 0, 0], WORST_OF_YEARS, shocks)
+    paths = [position_losses(path, lower, shocks, now) for path in range(PATHS)]
     report("without options", [path[:5] for path in paths])
-    report("with options", paths)
+    report("with European options", [path[:7] for path in paths])
+    report("with a worst-of put instead", [path[:5] + path[7:] for path in paths])
 
 
 if __name__ == "__main__":

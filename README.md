@@ -23,7 +23,7 @@ not distributed yet, and its API will change.
 | Historical simulation, and loading of prices from CSV files | Implemented |
 | Estimating volatility and correlation from prices | Implemented |
 | European options, in every risk measure above | Implemented |
-| Worst-of options, a workload expensive enough to need several machines | [Designed](docs/design/options.md) |
+| Options on the worst performer of several assets, priced by simulation | Implemented |
 | Distributed execution, failure recovery, and scheduling | Planned |
 
 [Benchmarks](docs/benchmarks.md) can be reproduced with one command. The figures so far are provisional.
@@ -69,7 +69,7 @@ SimulationResult result = LocalRunner.run(job, Runtime.getRuntime().availablePro
 
 System.out.println(Concentration.of(portfolio));
 System.out.println(result.risk());
-result.contributions().forEach(System.out::println);
+result.contributions(4).forEach(System.out::println);
 
 StressScenario crash =
     new StressScenario("Tech -30%", Map.of("TECH_A", -0.3, "TECH_B", -0.3, "TECH_C", -0.3));
@@ -102,7 +102,7 @@ Portfolio withPuts = new Portfolio(positions, market);
 SimulationResult withPutsResult =
     LocalRunner.run(new SimulationJob(model, withPuts, 10.0 / 252, 0.99, 1, 1_000_000, 10_000), 4);
 System.out.println(withPutsResult.risk());
-withPutsResult.contributions().forEach(System.out::println);
+withPutsResult.contributions(4).forEach(System.out::println);
 
 // The same fall in prices, without and with a rise in implied volatility from 38% to 58%.
 Map<String, Double> fall = Map.of("TECH_A", -0.3, "TECH_B", -0.3, "TECH_C", -0.3);
@@ -115,6 +115,41 @@ scenarios the loss rises from 22,500 to 32,415, or 33,148 if volatility rises as
 
 Simulations keep implied volatility constant, which **understates the risk of sold options**, because
 volatility usually rises when prices fall.
+
+### Worst-of options
+
+A worst-of put pays according to whichever of its assets has fallen most. There is no general formula for its
+price, so each price is itself a simulation:
+
+```java
+WorstOfOption worstOf =
+    new WorstOfOption(
+        "WORST_OF_PUT",
+        OptionType.PUT,
+        -50_000, // notional, negative because it was sold
+        0.9, // pays if any asset ends below 90% of its reference price
+        0.5, // years to expiry
+        List.of(
+            new Underlying("TECH_A", 100, 0.38), // reference price, implied volatility
+            new Underlying("TECH_B", 40, 0.38),
+            new Underlying("TECH_C", 250, 0.38)),
+        new double[][] {{1, 0.8, 0.8}, {0.8, 1, 0.8}, {0.8, 0.8, 1}});
+List<Position> withWorstOf = new ArrayList<>();
+assets.forEach(asset -> withWorstOf.add(new LinearPosition(asset, 25_000)));
+withWorstOf.add(worstOf);
+Market prices = new Market(Map.of("TECH_A", 100.0, "TECH_B", 40.0, "TECH_C", 250.0), 0.03);
+// 10,000 simulated paths per price, seed 1
+Portfolio nested = new Portfolio(withWorstOf, prices, new PricingSettings(10_000, 1));
+
+SimulationResult nestedResult =
+    LocalRunner.run(new SimulationJob(model, nested, 10.0 / 252, 0.99, 1, 20_000, 100), 4);
+System.out.println(nested.currentValue(4));
+System.out.println(nestedResult.risk());
+```
+
+The option is worth about 4,151 to its buyer. Selling it raises expected shortfall from about 11,855 to
+15,300 ± 172. That standard error does not include the error of pricing by simulation. Running again with
+another pricing seed shows its size: with seed 2 the result is 15,287.
 
 ### Historical simulation
 

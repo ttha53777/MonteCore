@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import io.github.ttha53777.montecore.engine.TestAssets;
 import io.github.ttha53777.montecore.engine.market.PriceHistory;
 import io.github.ttha53777.montecore.engine.portfolio.Portfolio;
+import io.github.ttha53777.montecore.engine.random.Cholesky;
 import io.github.ttha53777.montecore.engine.random.RandomStream;
 import java.time.LocalDate;
 import java.util.List;

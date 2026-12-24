@@ -1,6 +1,7 @@
 package io.github.ttha53777.montecore.engine.portfolio;
 
 import io.github.ttha53777.montecore.engine.pricing.OptionType;
+import java.util.List;
 
 /**
  * A holding of options that can be exercised only at expiry.
@@ -27,15 +28,13 @@ public record EuropeanOption(
     if (!Double.isFinite(quantity)) {
       throw new IllegalArgumentException("Quantity of " + name + " must be finite: " + quantity);
     }
-    requirePositive(strike, "Strike", name);
-    requirePositive(yearsToExpiry, "Time to expiry", name);
-    requirePositive(impliedVolatility, "Implied volatility", name);
+    Checks.requirePositive(strike, "Strike", name);
+    Checks.requirePositive(yearsToExpiry, "Time to expiry", name);
+    Checks.requirePositive(impliedVolatility, "Implied volatility", name);
   }
 
-  private static void requirePositive(double value, String description, String name) {
-    if (!(value > 0 && Double.isFinite(value))) {
-      throw new IllegalArgumentException(
-          description + " of " + name + " must be positive and finite: " + value);
-    }
+  @Override
+  public List<String> assets() {
+    return List.of(asset);
   }
 }

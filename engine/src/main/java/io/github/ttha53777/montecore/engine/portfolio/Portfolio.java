@@ -1,8 +1,10 @@
 package io.github.ttha53777.montecore.engine.portfolio;
 
 import io.github.ttha53777.montecore.engine.pricing.BlackScholes;
+import io.github.ttha53777.montecore.engine.pricing.WorstOfPricer;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /** Positions in one currency, held unchanged while risk is measured. */
 public final class Portfolio {
@@ -12,9 +14,12 @@ public final class Portfolio {
   private final List<String> assets;
   private final double riskFreeRate;
 
+  /** Current price of each asset, or NaN if it is not known because no option needs it. */
+  private final double[] prices;
+
   // Per position, so that valuing a path does not look anything up by name.
-  private final int[] assetIndexes;
-  private final double[] assetPrices;
+  private final int[][] assetIndexes;
+  private final WorstOfPricer[] pricers;
   private final double[] currentValues;
 
   /** Creates a portfolio without options. */
@@ -23,49 +28,104 @@ public final class Portfolio {
   }
 
   /**
-   * Creates a portfolio.
+   * Creates a portfolio in which every option can be valued by a formula.
    *
    * @param market must include the price of every asset that has an option
    */
   public Portfolio(List<? extends Position> positions, Market market) {
+    this(positions, market, Optional.empty());
+  }
+
+  /**
+   * Creates a portfolio that may include positions that are valued by simulation.
+   *
+   * @param market must include the price of every asset that has an option
+   */
+  public Portfolio(List<? extends Position> positions, Market market, PricingSettings pricing) {
+    this(positions, market, Optional.of(pricing));
+  }
+
+  private Portfolio(
+      List<? extends Position> positions, Market market, Optional<PricingSettings> pricing) {
     this.positions = List.copyOf(positions);
     this.positionNames = Names.copyOf(positions.stream().map(Position::name).toList(), "position");
     this.assets =
-        Names.copyOf(positions.stream().map(Position::asset).distinct().toList(), "asset");
+        Names.copyOf(
+            positions.stream().flatMap(p -> p.assets().stream()).distinct().toList(), "asset");
     this.riskFreeRate = market.riskFreeRate();
-    this.assetIndexes = positions.stream().mapToInt(p -> assets.indexOf(p.asset())).toArray();
-    this.assetPrices = new double[positions.size()];
+    this.prices =
+        assets.stream().mapToDouble(a -> market.prices().getOrDefault(a, Double.NaN)).toArray();
+    this.assetIndexes =
+        positions.stream()
+            .map(p -> p.assets().stream().mapToInt(assets::indexOf).toArray())
+            .toArray(int[][]::new);
+    this.pricers = new WorstOfPricer[positions.size()];
     this.currentValues = new double[positions.size()];
+    double[] unchanged = new double[assets.size()];
     for (int i = 0; i < currentValues.length; i++) {
-      switch (positions.get(i)) {
-        case LinearPosition linear -> currentValues[i] = linear.marketValue();
-        case EuropeanOption option -> {
-          Double price = market.prices().get(option.asset());
-          if (price == null) {
-            throw new IllegalArgumentException(
-                "Market has no price for "
-                    + option.asset()
-                    + ", which "
-                    + option.name()
-                    + " needs");
-          }
-          assetPrices[i] = price;
-          currentValues[i] = value(option, price, 0, 0);
-        }
+      Position position = positions.get(i);
+      if (position instanceof LinearPosition linear) {
+        currentValues[i] = linear.marketValue();
+        continue;
+      }
+      requirePrices(position, market);
+      if (position instanceof WorstOfOption option) {
+        PricingSettings settings =
+            pricing.orElseThrow(() ->
+                new IllegalArgumentException(
+                    option.name() + " is valued by simulation, which needs pricing settings"));
+        // Streams start at 1, because stream 0 of a seed drives the simulated asset returns.
+        pricers[i] = option.pricer(settings, i + 1L);
+      }
+      currentValues[i] = optionValue(i, unchanged, 0, 0);
+    }
+  }
+
+  private static void requirePrices(Position position, Market market) {
+    for (String asset : position.assets()) {
+      if (!market.prices().containsKey(asset)) {
+        throw new IllegalArgumentException(
+            "Market has no price for " + asset + ", which " + position.name() + " needs");
       }
     }
   }
 
-  private double value(
-      EuropeanOption option, double assetPrice, double elapsedYears, double volatilityChange) {
-    return option.quantity()
-        * BlackScholes.value(
-            option.type(),
-            assetPrice,
-            option.strike(),
-            option.yearsToExpiry() - elapsedYears,
-            option.impliedVolatility() + volatilityChange,
-            riskFreeRate);
+  private double optionValue(
+      int position, double[] returns, double elapsedYears, double volatilityChange) {
+    return switch (positions.get(position)) {
+      case EuropeanOption option -> {
+        int asset = assetIndexes[position][0];
+        yield option.quantity()
+            * BlackScholes.value(
+                option.type(),
+                prices[asset] * (1 + returns[asset]),
+                option.strike(),
+                option.yearsToExpiry() - elapsedYears,
+                option.impliedVolatility() + volatilityChange,
+                riskFreeRate);
+      }
+      case WorstOfOption option ->
+          option.notional()
+              * pricers[position].value(
+                  performances(position, option, returns),
+                  option.yearsToExpiry() - elapsedYears,
+                  volatilityChange,
+                  riskFreeRate);
+      case LinearPosition linear ->
+          throw new IllegalArgumentException(linear.name() + " is not an option");
+    };
+  }
+
+  private double[] performances(int position, WorstOfOption option, double[] returns) {
+    int[] indexes = assetIndexes[position];
+    double[] performances = new double[indexes.length];
+    for (int i = 0; i < indexes.length; i++) {
+      performances[i] =
+          prices[indexes[i]]
+              * (1 + returns[indexes[i]])
+              / option.underlyings().get(i).referencePrice();
+    }
+    return performances;
   }
 
   /** Returns the position names, in the order the positions were given. */
@@ -89,30 +149,36 @@ public final class Portfolio {
   }
 
   /**
-   * Returns the value of the asset holding that a position currently behaves like. For an option,
-   * that is its delta times its quantity and the asset's price.
+   * Returns the size of the holding in each asset that the portfolio currently behaves like, in the
+   * order of {@link #assets()}. An option counts as its delta times its quantity and the asset's
+   * price.
    */
-  public double exposure(int position) {
-    return switch (positions.get(position)) {
-      case LinearPosition linear -> linear.marketValue();
-      case EuropeanOption option ->
-          option.quantity()
-              * assetPrices[position]
-              * BlackScholes.delta(
-                  option.type(),
-                  assetPrices[position],
-                  option.strike(),
-                  option.yearsToExpiry(),
-                  option.impliedVolatility(),
-                  riskFreeRate);
-    };
-  }
-
-  /** Returns the total exposure to each asset, in the order of {@link #assets()}. */
-  double[] assetExposures() {
+  public double[] assetExposures() {
     double[] exposures = new double[assets.size()];
-    for (int i = 0; i < positions.size(); i++) {
-      exposures[assetIndexes[i]] += exposure(i);
+    for (int position = 0; position < positions.size(); position++) {
+      int[] indexes = assetIndexes[position];
+      switch (positions.get(position)) {
+        case LinearPosition linear -> exposures[indexes[0]] += linear.marketValue();
+        case EuropeanOption option ->
+            exposures[indexes[0]] +=
+                option.quantity()
+                    * prices[indexes[0]]
+                    * BlackScholes.delta(
+                        option.type(),
+                        prices[indexes[0]],
+                        option.strike(),
+                        option.yearsToExpiry(),
+                        option.impliedVolatility(),
+                        riskFreeRate);
+        case WorstOfOption option -> {
+          double[] performances = performances(position, option, new double[assets.size()]);
+          double[] perUnit =
+              pricers[position].exposures(performances, option.yearsToExpiry(), riskFreeRate);
+          for (int i = 0; i < indexes.length; i++) {
+            exposures[indexes[i]] += option.notional() * perUnit[i];
+          }
+        }
+      }
     }
     return exposures;
   }
@@ -125,27 +191,42 @@ public final class Portfolio {
    */
   public void requireNoExpiryBefore(double years) {
     for (Position position : positions) {
-      if (position instanceof EuropeanOption option && option.yearsToExpiry() < years) {
+      double expiry =
+          switch (position) {
+            case LinearPosition linear -> Double.POSITIVE_INFINITY;
+            case EuropeanOption option -> option.yearsToExpiry();
+            case WorstOfOption option -> option.yearsToExpiry();
+          };
+      if (expiry < years) {
         throw new IllegalArgumentException(
-            option.name()
+            position.name()
                 + " expires in "
-                + option.yearsToExpiry()
+                + expiry
                 + " years, before the end of the period of "
                 + years);
       }
     }
   }
 
-  /** Checks that a change would leave every option with a volatility that can be used. */
+  /** Checks that a change would leave every option with volatilities that can be used. */
   void requirePositiveVolatilityAfter(double volatilityChange) {
     for (Position position : positions) {
-      if (position instanceof EuropeanOption option
-          && !(option.impliedVolatility() + volatilityChange > 0)) {
+      double lowest =
+          switch (position) {
+            case LinearPosition linear -> Double.POSITIVE_INFINITY;
+            case EuropeanOption option -> option.impliedVolatility();
+            case WorstOfOption option ->
+                option.underlyings().stream()
+                    .mapToDouble(Underlying::impliedVolatility)
+                    .min()
+                    .orElseThrow();
+          };
+      if (!(lowest + volatilityChange > 0)) {
         throw new IllegalArgumentException(
             "Implied volatility of "
-                + option.name()
+                + position.name()
                 + " would not be positive: "
-                + option.impliedVolatility()
+                + lowest
                 + " changed by "
                 + volatilityChange);
       }
@@ -154,7 +235,7 @@ public final class Portfolio {
 
   /**
    * Computes each position's loss after a change in the market. Losses are positive and gains are
-   * negative.
+   * negative. May be called by several threads at once.
    *
    * @param returns the price change of each asset as a fraction, in the order of {@link #assets()}
    * @param elapsedYears time that passes, which brings options closer to expiry; see {@link
@@ -165,14 +246,11 @@ public final class Portfolio {
   public void computeLosses(
       double[] returns, double elapsedYears, double volatilityChange, double[] losses) {
     for (int i = 0; i < losses.length; i++) {
-      double assetReturn = returns[assetIndexes[i]];
       // Subtracting a linear position's gain from zero avoids reporting -0.0.
       losses[i] =
-          positions.get(i) instanceof EuropeanOption option
-              ? currentValues[i]
-                  - value(
-                      option, assetPrices[i] * (1 + assetReturn), elapsedYears, volatilityChange)
-              : 0 - currentValues[i] * assetReturn;
+          positions.get(i) instanceof LinearPosition
+              ? 0 - currentValues[i] * returns[assetIndexes[i][0]]
+              : currentValues[i] - optionValue(i, returns, elapsedYears, volatilityChange);
     }
   }
 }

@@ -60,6 +60,18 @@ A block of 1,000,000 is the whole job, so it runs on one thread.
 | `StrictMath.expm1` | 3.8 ± 0.6 |
 | `Math.expm1` | 3.7 ± 0.1 |
 
+### Options priced by simulation
+
+`WorstOfBenchmark` runs a whole job of 20,000 paths with 50 worst-of options, at 1,000 pricing paths each. It
+was measured after the changes below, on the same laptop under heavy load from other applications, so only
+the order of magnitude is meaningful.
+
+| Threads | Seconds |
+|---:|---:|
+| 1 | 14.2 ± 2.7 |
+| 4 | 6.2 ± 9.2 |
+| 8 | 3.6 ± 4.5 |
+
 ## Findings
 
 - **`StrictMath` showed no measurable penalty on this ARM64 machine.** x86-64 has different `Math`

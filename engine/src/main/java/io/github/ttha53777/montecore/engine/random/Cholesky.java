@@ -1,9 +1,9 @@
-package io.github.ttha53777.montecore.engine.simulation;
+package io.github.ttha53777.montecore.engine.random;
 
 import java.util.Arrays;
 
 /** Lower-triangular factor of a correlation matrix, used to correlate independent normals. */
-final class Cholesky {
+public final class Cholesky {
 
   /**
    * Pivots up to this size count as zero. Rounding makes the zero pivots of a singular matrix come
@@ -32,7 +32,7 @@ final class Cholesky {
    * @throws IllegalArgumentException if the matrix is not square and symmetric with a unit
    *     diagonal, or if no set of assets could have these correlations
    */
-  static Cholesky ofCorrelation(double[][] matrix) {
+  public static Cholesky ofCorrelation(double[][] matrix) {
     validate(matrix);
     int size = matrix.length;
     double[][] lower = new double[size][];
@@ -116,7 +116,7 @@ final class Cholesky {
    * <p>Works a column at a time, which the JVM can vectorize. Each output still adds its terms in
    * column order, so the result is bit-identical to multiplying row by row.
    */
-  void correlate(double[] independent, double[] correlated) {
+  public void correlate(double[] independent, double[] correlated) {
     Arrays.fill(correlated, 0);
     for (int column = 0; column < columns.length; column++) {
       double[] factors = columns[column];

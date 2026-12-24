@@ -7,6 +7,8 @@ import java.util.function.Supplier;
 /** The risk measured over a set of outcomes, either simulated or historical. */
 public final class SimulationResult {
 
+  private static final int OUTCOMES_PER_TASK = 64;
+
   private final List<String> positions;
   private final double confidence;
   private final TailRanks ranks;
@@ -72,19 +74,20 @@ public final class SimulationResult {
    * portfolio's expected shortfall, apart from rounding. A negative contribution means the position
    * acts as a hedge in those outcomes.
    *
-   * <p>This computes the worst outcomes again, twice, on the calling thread, each time it is
-   * called. At 99% confidence that costs about 2% of the original processor time.
+   * <p>This computes the worst outcomes again each time it is called. At 99% confidence that costs
+   * about 1% of the original processor time.
+   *
+   * @param threads number of threads to use, which affects speed only
+   * @throws InterruptedException if interrupted while waiting
    */
-  public List<RiskContribution> contributions() {
-    long[] paths = worstPaths.pathsWorstFirst();
+  public List<RiskContribution> contributions(int threads) throws InterruptedException {
+    double[][] outcomes = worstOutcomes(threads);
     int count = positions.size();
-    OutcomeSource outcomes = source.get();
-    double[] losses = new double[count];
     double[] sums = new double[count];
     double[] atValueAtRisk = new double[count];
     double[] nearValueAtRisk = new double[count];
     for (int rank = 1; rank <= ranks.lower(); rank++) {
-      outcomes.positionLosses(paths[rank - 1], losses);
+      double[] losses = outcomes[rank - 1];
       for (int i = 0; i < count; i++) {
         if (rank <= ranks.wholeTailPaths()) {
           sums[i] += losses[i];
@@ -105,7 +108,7 @@ public final class SimulationResult {
 
     double[] squares = new double[count];
     for (int rank = 1; rank <= ranks.wholeTailPaths(); rank++) {
-      outcomes.positionLosses(paths[rank - 1], losses);
+      double[] losses = outcomes[rank - 1];
       for (int i = 0; i < count; i++) {
         double deviation = losses[i] - means[i];
         squares[i] += deviation * deviation;
@@ -121,6 +124,24 @@ public final class SimulationResult {
               tailMeanStandardError(squares[i], means[i], nearValueAtRisk[i])));
     }
     return List.copyOf(contributions);
+  }
+
+  /** Returns the position losses of each of the worst outcomes, from the worst to the least bad. */
+  private double[][] worstOutcomes(int threads) throws InterruptedException {
+    long[] paths = worstPaths.pathsWorstFirst();
+    double[][] losses = new double[ranks.lower()][positions.size()];
+    Parallel.run(
+        Math.ceilDiv(losses.length, OUTCOMES_PER_TASK),
+        threads,
+        task -> {
+          OutcomeSource outcomes = source.get();
+          int first = task * OUTCOMES_PER_TASK;
+          int end = Math.min(first + OUTCOMES_PER_TASK, losses.length);
+          for (int i = first; i < end; i++) {
+            outcomes.positionLosses(paths[i], losses[i]);
+          }
+        });
+    return losses;
   }
 
   /** When the tail is not a whole number of paths, the path at VaR supplies the fraction. */

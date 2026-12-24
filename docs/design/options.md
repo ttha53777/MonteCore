@@ -1,6 +1,7 @@
 # Design: options
 
-**Status: approved.** Step 1, European options, is implemented. Step 2, worst-of options, is not.
+**Status: approved.** Both steps are implemented. The [gate for Phase 3](#gate-result) is met only at a
+precision that few uses need.
 
 ## Why add options
 
@@ -58,14 +59,51 @@ This gives correct risk and settles the types. It does not need a cluster.
 This is the workload for Phase 3.
 
 - The number of inner paths is part of the job, because it affects the result.
-- Inner random numbers use their own stream, addressed by outer path, inner path, and draw. The generator's
-  counter has room for all three, so any worker can still compute any path alone.
-- Contributions are computed today by replaying the worst paths on one thread. That would take too long
-  here, so the replay must be split into blocks as well.
+- Inner random numbers use their own stream. *Changed during implementation:* every outer path reuses the
+  same inner numbers, instead of having its own. See [below](#shared-inner-random-numbers).
+- Contributions replay the worst paths. That was done twice and on one thread, and is now done once and
+  on several.
 - **Gate for Phase 3:** measure a realistic portfolio on one machine, using all cores. Start the
   distributed work only if it takes minutes or more.
 
 Every path still costs about the same, so a simple queue remains the right scheduler.
+
+### Shared inner random numbers
+
+The proposal gave each outer path its own inner random numbers. Tests against near-exact prices showed that
+reusing one set is better. For a sold put on the worst of 5 assets, over 20,000 outer paths, the typical
+error in expected shortfall was:
+
+| Inner paths | Own numbers | Shared numbers |
+|---:|---:|---:|
+| 100 | 11.6% | 4.7% |
+| 1,000 | 1.3% | 1.4% |
+| 10,000 | 0.3% | 0.2% |
+
+The figures are root mean square errors over 20 seeds, or 3 for the last row. At 1,000 inner paths the two
+are equally accurate, but shared numbers cost about a quarter as much, because they are generated only once.
+With 100 inner paths, separate noise on every path also overstated the tail. A loss is a difference between
+two prices, and shared numbers give both prices similar errors, which mostly cancel.
+
+The cost is that the error no longer averages out over outer paths, and results do not show it. Running again
+with another pricing seed does.
+
+### Gate result
+
+The test portfolio has 50 sold puts on the worst of 5 assets, and 20 linear positions. It ran with 1,000
+inner paths and 8 threads on an Apple M1 laptop that was busy with other work, so the times are upper
+estimates.
+
+| Outer paths | Standard error of expected shortfall | Time |
+|---:|---:|---:|
+| 20,000 | 1.2% | about 5 s |
+| 1,000,000 | 0.18% | 194 s |
+
+Changing the pricing seed moved expected shortfall by about 0.2% (one standard deviation).
+
+One machine is therefore enough for ordinary use of this portfolio. It takes minutes only at a precision
+finer than the model deserves, or for books many times larger. The estimate in the table at the top was 2.6
+minutes per option on one core. Shared numbers and a faster pricing loop reduced that to roughly 10 seconds.
 
 ## Validation
 
@@ -81,8 +119,9 @@ Every path still costs about the same, so a simple queue remains the right sched
   was 26% higher. This understates risk for option sellers, and reports must say so.
 - Options that expire before the horizon are rejected, because the price on the expiry date is not simulated.
 - There is one interest rate for all maturities, and no dividends.
-- Nested simulation adds noise to every price, which tends to overstate tail losses. The effect shrinks as
-  inner paths are added, and must be measured.
+- Prices found by simulation have an error that the reported standard errors do not include.
+- Correlations used for pricing stay constant, in stress tests too. They usually rise in a crisis, which
+  affects worst-of options directly.
 
 ## Decisions
 

@@ -1,4 +1,4 @@
-package io.github.ttha53777.montecore.engine.simulation;
+package io.github.ttha53777.montecore.engine.random;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;

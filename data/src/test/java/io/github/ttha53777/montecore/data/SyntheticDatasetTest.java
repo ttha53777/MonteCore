@@ -22,7 +22,7 @@ class SyntheticDatasetTest {
    * them separately with exact fractions.
    */
   @Test
-  void historicalSimulationMatchesTheReference() throws IOException {
+  void historicalSimulationMatchesTheReference() throws IOException, InterruptedException {
     PriceHistory history = readDataset();
     Portfolio portfolio =
         new Portfolio(
@@ -39,7 +39,7 @@ class SyntheticDatasetTest {
     assertEquals(1463.861463821931, result.risk().expectedShortfall(), 1e-8);
     double[] contributions = {269.0426945865967, 1702.0761727235288, -507.2574034881945};
     for (int i = 0; i < contributions.length; i++) {
-      assertEquals(contributions[i], result.contributions().get(i).expectedShortfall(), 1e-8);
+      assertEquals(contributions[i], result.contributions(1).get(i).expectedShortfall(), 1e-8);
     }
   }
 

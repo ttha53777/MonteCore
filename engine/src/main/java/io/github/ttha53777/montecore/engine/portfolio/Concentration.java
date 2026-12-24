@@ -5,10 +5,10 @@ package io.github.ttha53777.montecore.engine.portfolio;
  * risk contributions in the {@code simulation} package to find risk that is concentrated even
  * though the portfolio looks spread out.
  *
- * <p>Weights are based on each asset's total {@link Portfolio#exposure}, so an option counts as the
- * holding it currently behaves like, and offsets other positions in the same asset. A net short
- * exposure counts as much as a long one. Exposure describes small price moves only: a portfolio can
- * have none and still lose heavily in a large move.
+ * <p>Weights are based on each asset's total {@link Portfolio#assetExposures exposure}, so an
+ * option counts as the holding it currently behaves like, and offsets other positions in the same
+ * asset. A net short exposure counts as much as a long one. Exposure describes small price moves
+ * only: a portfolio can have none and still lose heavily in a large move.
  *
  * @param herfindahlIndex sum of squared weights, from {@code 1 / assets} when evenly spread to 1
  *     when everything is in one asset

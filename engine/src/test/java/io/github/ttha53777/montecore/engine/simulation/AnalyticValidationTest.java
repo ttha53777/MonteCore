@@ -7,6 +7,9 @@ import io.github.ttha53777.montecore.engine.TestAssets;
 import io.github.ttha53777.montecore.engine.portfolio.EuropeanOption;
 import io.github.ttha53777.montecore.engine.portfolio.Market;
 import io.github.ttha53777.montecore.engine.portfolio.Portfolio;
+import io.github.ttha53777.montecore.engine.portfolio.PricingSettings;
+import io.github.ttha53777.montecore.engine.portfolio.Underlying;
+import io.github.ttha53777.montecore.engine.portfolio.WorstOfOption;
 import io.github.ttha53777.montecore.engine.pricing.OptionType;
 import java.util.List;
 import java.util.Map;
@@ -72,6 +75,46 @@ class AnalyticValidationTest {
   }
 
   /**
+   * The same sold put, written as a worst-of option on one asset. The simulated asset prices are
+   * the same too, so the results differ only by the error of pricing by simulation.
+   */
+  @Test
+  void worstOfPutOnOneAssetMatchesTheExactSolution() throws InterruptedException {
+    GbmModel model =
+        new GbmModel(
+            TestAssets.names(1), new double[] {0.05}, new double[] {0.2}, new double[][] {{1}});
+    Market market = new Market(Map.of("A0", 100.0), 0.02);
+    WorstOfOption worstOf =
+        new WorstOfOption(
+            "PUT",
+            OptionType.PUT,
+            -10_000,
+            0.95,
+            0.25,
+            List.of(new Underlying("A0", 100, 0.3)),
+            new double[][] {{1}});
+    EuropeanOption european = new EuropeanOption("PUT", "A0", OptionType.PUT, -100, 95, 0.25, 0.3);
+
+    RiskReport simulated =
+        LocalRunner.run(
+                pricedJob(
+                    model,
+                    new Portfolio(List.of(worstOf), market, new PricingSettings(100_000, 1))),
+                4)
+            .risk();
+    RiskReport exact =
+        LocalRunner.run(pricedJob(model, new Portfolio(List.of(european), market)), 4).risk();
+
+    assertEquals(exact.valueAtRisk(), simulated.valueAtRisk(), 0.01 * exact.valueAtRisk());
+    assertEquals(
+        exact.expectedShortfall(), simulated.expectedShortfall(), 0.01 * exact.expectedShortfall());
+  }
+
+  private static SimulationJob pricedJob(GbmModel model, Portfolio portfolio) {
+    return new SimulationJob(model, portfolio, 10.0 / 252, CONFIDENCE, 42, 5_000, 500);
+  }
+
+  /**
    * When volatility is tiny, returns are normal to within a negligible error, so the loss has
    * variance {@code w' C w}, where {@code w} is market value times volatility. This checks
    * correlations and short positions, which have no exact solution at normal volatilities.
@@ -98,7 +141,7 @@ class AnalyticValidationTest {
     // Position i contributes the fraction w[i] (C w)[i] / (w' C w) of expected shortfall. The first
     // position is long but reduces risk, because it offsets the others.
     double[] exactContributions = {-11.00191079259553, 60.83409497082234, 87.36811511767038};
-    List<RiskContribution> contributions = result.contributions();
+    List<RiskContribution> contributions = result.contributions(1);
     double sum = 0;
     for (int i = 0; i < exactContributions.length; i++) {
       RiskContribution contribution = contributions.get(i);
@@ -142,7 +185,7 @@ class AnalyticValidationTest {
 
   /** The same check for contributions, in the normal limit, where the exact values are known. */
   @Test
-  void contributionErrorsHaveTheirStatedCoverage() {
+  void contributionErrorsHaveTheirStatedCoverage() throws InterruptedException {
     double[] exact = {-11.00191079259553, 60.83409497082234, 87.36811511767038};
     GbmModel model =
         new GbmModel(
@@ -157,7 +200,7 @@ class AnalyticValidationTest {
       SimulationJob job = new SimulationJob(model, portfolio, 1, CONFIDENCE, seed, 10_000, 10_000);
       RiskAggregator aggregator = new RiskAggregator(job);
       aggregator.add(BlockSimulator.simulate(job, 0));
-      List<RiskContribution> contributions = aggregator.result().contributions();
+      List<RiskContribution> contributions = aggregator.result().contributions(1);
       for (int i = 0; i < exact.length; i++) {
         RiskContribution contribution = contributions.get(i);
         double error = Math.abs(contribution.expectedShortfall() - exact[i]);

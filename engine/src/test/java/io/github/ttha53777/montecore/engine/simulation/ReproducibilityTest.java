@@ -8,6 +8,9 @@ import io.github.ttha53777.montecore.engine.portfolio.EuropeanOption;
 import io.github.ttha53777.montecore.engine.portfolio.LinearPosition;
 import io.github.ttha53777.montecore.engine.portfolio.Market;
 import io.github.ttha53777.montecore.engine.portfolio.Portfolio;
+import io.github.ttha53777.montecore.engine.portfolio.PricingSettings;
+import io.github.ttha53777.montecore.engine.portfolio.Underlying;
+import io.github.ttha53777.montecore.engine.portfolio.WorstOfOption;
 import io.github.ttha53777.montecore.engine.pricing.OptionType;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -65,13 +68,31 @@ class ReproducibilityTest {
           new RiskContribution("SOLD_PUT", 16.58239167302235, 0.5002165999726212),
           new RiskContribution("BOUGHT_CALL", 2.4456800565608487, 0.01942282679256447));
 
+  /** The same job with a sold worst-of put in place of the European options. */
+  private static final RiskReport WORST_OF_GOLDEN =
+      new RiskReport(
+          94.34352851813863,
+          91.99021967211084,
+          96.01860886583518,
+          107.89799471113538,
+          1.3162863596667715);
+
+  private static final List<RiskContribution> WORST_OF_GOLDEN_CONTRIBUTIONS =
+      List.of(
+          new RiskContribution("A0", 30.03520641409204, 1.1986592985079543),
+          new RiskContribution("A1", -3.692979388109277, 0.6272203396540463),
+          new RiskContribution("A2", 26.525241997576217, 0.6566176474809992),
+          new RiskContribution("A3", 2.6232169331008865, 0.18897437760756383),
+          new RiskContribution("A4", 12.769593352255646, 0.7363514487269304),
+          new RiskContribution("WORST_OF", 39.637715402219825, 0.8725240204716689));
+
   @ParameterizedTest
   @ValueSource(ints = {1, 2, 8})
   void matchesTheGoldenResultWithAnyThreadCount(int threads) throws InterruptedException {
     SimulationResult result = LocalRunner.run(goldenJob(), threads);
 
     assertEquals(GOLDEN, result.risk());
-    assertEquals(GOLDEN_CONTRIBUTIONS, result.contributions());
+    assertEquals(GOLDEN_CONTRIBUTIONS, result.contributions(threads));
   }
 
   @ParameterizedTest
@@ -80,12 +101,22 @@ class ReproducibilityTest {
     SimulationResult result = LocalRunner.run(goldenJobWithOptions(), threads);
 
     assertEquals(OPTIONS_GOLDEN, result.risk());
-    assertEquals(OPTIONS_GOLDEN_CONTRIBUTIONS, result.contributions());
+    assertEquals(OPTIONS_GOLDEN_CONTRIBUTIONS, result.contributions(threads));
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {1, 2, 8})
+  void matchesTheGoldenResultWithAWorstOfOption(int threads) throws InterruptedException {
+    SimulationResult result = LocalRunner.run(goldenJobWithAWorstOfOption(), threads);
+
+    assertEquals(WORST_OF_GOLDEN, result.risk());
+    assertEquals(WORST_OF_GOLDEN_CONTRIBUTIONS, result.contributions(threads));
   }
 
   @ParameterizedTest
   @ValueSource(longs = {1, 2, 3})
-  void matchesTheGoldenResultWhenBlocksFinishInShuffledOrder(long shuffleSeed) {
+  void matchesTheGoldenResultWhenBlocksFinishInShuffledOrder(long shuffleSeed)
+      throws InterruptedException {
     SimulationJob job = goldenJob();
     List<Integer> blocks = new ArrayList<>(IntStream.range(0, job.blockCount()).boxed().toList());
     Collections.shuffle(blocks, new Random(shuffleSeed));
@@ -96,7 +127,7 @@ class ReproducibilityTest {
     }
 
     assertEquals(GOLDEN, aggregator.result().risk());
-    assertEquals(GOLDEN_CONTRIBUTIONS, aggregator.result().contributions());
+    assertEquals(GOLDEN_CONTRIBUTIONS, aggregator.result().contributions(1));
   }
 
   @Test
@@ -132,6 +163,32 @@ class ReproducibilityTest {
                 new EuropeanOption("SOLD_PUT", "A0", OptionType.PUT, -5, 95, 0.25, 0.3),
                 new EuropeanOption("BOUGHT_CALL", "A2", OptionType.CALL, 3, 52, 10.0 / 252, 0.4)),
             new Market(Map.of("A0", 100.0, "A2", 50.0), 0.02)));
+  }
+
+  private static SimulationJob goldenJobWithAWorstOfOption() {
+    WorstOfOption worstOf =
+        new WorstOfOption(
+            "WORST_OF",
+            OptionType.PUT,
+            -600,
+            0.95,
+            0.25,
+            List.of(
+                new Underlying("A0", 100, 0.3),
+                new Underlying("A2", 50, 0.4),
+                new Underlying("A4", 20, 0.35)),
+            new double[][] {{1, 0.5, 0.3}, {0.5, 1, 0.4}, {0.3, 0.4, 1}});
+    return goldenJob(
+        new Portfolio(
+            List.of(
+                new LinearPosition("A0", 500),
+                new LinearPosition("A1", -300),
+                new LinearPosition("A2", 200),
+                new LinearPosition("A3", 150),
+                new LinearPosition("A4", 250),
+                worstOf),
+            new Market(Map.of("A0", 100.0, "A2", 50.0, "A4", 21.0), 0.02),
+            new PricingSettings(64, 20260101)));
   }
 
   private static SimulationJob goldenJob(Portfolio portfolio) {

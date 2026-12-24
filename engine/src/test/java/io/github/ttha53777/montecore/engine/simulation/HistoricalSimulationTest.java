@@ -31,7 +31,7 @@ class HistoricalSimulationTest {
    * loss.
    */
   @Test
-  void measuresKnownLossesAndMatchesAssetsByName() {
+  void measuresKnownLossesAndMatchesAssetsByName() throws InterruptedException {
     PriceHistory history = history(105);
     Portfolio portfolio =
         new Portfolio(List.of(new LinearPosition("HEDGE", 500), new LinearPosition("STOCK", 1000)));
@@ -43,7 +43,7 @@ class HistoricalSimulationTest {
     assertEquals(102 * 0.95, result.risk().valueAtRiskUpper(), 1e-9);
     double stockShortfall = (1005 + 0.5 * 95) / 10.5;
     assertEquals(stockShortfall * 0.95, result.risk().expectedShortfall(), 1e-9);
-    List<RiskContribution> contributions = result.contributions();
+    List<RiskContribution> contributions = result.contributions(1);
     assertEquals("HEDGE", contributions.get(0).position());
     assertEquals(-stockShortfall * 0.05, contributions.get(0).expectedShortfall(), 1e-9);
     assertEquals("STOCK", contributions.get(1).position());
