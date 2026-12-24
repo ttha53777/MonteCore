@@ -1,15 +1,15 @@
 package io.github.ttha53777.montecore.engine.montecarlo;
 
-/** The outcome of one block: the losses that could be among the worst of the whole job. */
+/** The outcome of one block: the paths that could be among the worst of the whole job. */
 public final class BlockResult {
 
   private final int block;
-  private final double[] worstLosses;
+  private final WorstPaths worstPaths;
 
-  /** Takes ownership of {@code worstLosses}, which must be in ascending order. */
-  BlockResult(int block, double[] worstLosses) {
+  /** Takes ownership of {@code worstPaths}. */
+  BlockResult(int block, WorstPaths worstPaths) {
     this.block = block;
-    this.worstLosses = worstLosses;
+    this.worstPaths = worstPaths;
   }
 
   /** Returns the index of the block. */
@@ -17,8 +17,8 @@ public final class BlockResult {
     return block;
   }
 
-  /** Returns the internal array, in ascending order. Callers must not modify it. */
-  double[] worstLosses() {
-    return worstLosses;
+  /** Returns the internal collection. Callers must not modify it. */
+  WorstPaths worstPaths() {
+    return worstPaths;
   }
 }

@@ -9,14 +9,14 @@ import java.math.RoundingMode;
  * @param tailPaths expected number of paths beyond VaR: {@code pathCount * (1 - confidence)}
  * @param wholeTailPaths {@code tailPaths} rounded down
  * @param upper rank of the upper end of the VaR confidence interval
- * @param lower rank of the lower end, and the number of worst losses that must be kept
+ * @param lower rank of the lower end, and the number of worst paths that must be kept
  */
 record TailRanks(double tailPaths, int wholeTailPaths, int upper, int lower) {
 
   /** Two-sided 95% quantile of the standard normal distribution. */
   private static final double Z_95 = 1.959963984540054;
 
-  /** Half the largest array, because {@link RiskAggregator} buffers up to twice this many. */
+  /** Half the largest array, because {@link WorstPaths} buffers up to twice this many. */
   private static final int MAX_KEPT_LOSSES = (Integer.MAX_VALUE - 8) / 2;
 
   static TailRanks of(long pathCount, double confidence) {

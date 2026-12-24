@@ -50,34 +50,45 @@ def normal(word):
     return sqrt(2) * erfinv(2 * (mpf(word >> 12) + 0.5) / 2**52 - 1)
 
 
-def path_loss(path, lower):
+def position_losses(path, lower):
     words = philox((SEED, 0), (0, path, 0, 0)) + philox((SEED, 0), (1, path, 0, 0))
     z = [normal(word) for word in words[:5]]
-    loss = mpf(0)
+    losses = []
     for i in ASSETS:
         shock = sum(lower[i][j] * z[j] for j in range(i + 1))
         mean = (DRIFTS[i] - VOLATILITIES[i] ** 2 / 2) * YEARS
-        loss -= VALUES[i] * expm1(mean + VOLATILITIES[i] * sqrt(YEARS) * shock)
-    return loss
+        losses.append(-VALUES[i] * expm1(mean + VOLATILITIES[i] * sqrt(YEARS) * shock))
+    return losses
+
+
+def tail_error(tail, mean, boundary):
+    variance = sum((loss - mean) ** 2 for loss in tail) / len(tail)
+    return sqrt((variance + CONFIDENCE * (mean - boundary) ** 2) / len(tail))
 
 
 def main():
     lower = cholesky(CORRELATION)
-    losses = sorted((path_loss(path, lower) for path in range(PATHS)), reverse=True)
+    paths = [position_losses(path, lower) for path in range(PATHS)]
+    paths.sort(key=sum, reverse=True)
+    losses = [sum(path) for path in paths]
 
     tail_paths = 200  # 1% of 20,000
-    tail = losses[:tail_paths]
     margin = mpf("1.959963984540054") * sqrt(tail_paths * CONFIDENCE)
+    first = floor(tail_paths - margin) - 1  # indexes of the ends of VaR's confidence interval
+    last = ceil(tail_paths + margin)
     value_at_risk = losses[tail_paths]
-    shortfall = sum(tail) / tail_paths
-    variance = sum((loss - shortfall) ** 2 for loss in tail) / tail_paths
-    error = sqrt((variance + CONFIDENCE * (shortfall - value_at_risk) ** 2) / tail_paths)
+    shortfall = sum(losses[:tail_paths]) / tail_paths
 
     print("value at risk            ", float(value_at_risk))
-    print("  interval, lower end    ", float(losses[ceil(tail_paths + margin)]))
-    print("  interval, upper end    ", float(losses[floor(tail_paths - margin) - 1]))
+    print("  interval, lower end    ", float(losses[last]))
+    print("  interval, upper end    ", float(losses[first]))
     print("expected shortfall       ", float(shortfall))
-    print("  standard error         ", float(error))
+    print("  standard error         ", float(tail_error(losses[:tail_paths], shortfall, value_at_risk)))
+    for i in ASSETS:
+        tail = [path[i] for path in paths[:tail_paths]]
+        mean = sum(tail) / tail_paths
+        boundary = sum(path[i] for path in paths[first : last + 1]) / (last + 1 - first)
+        print(f"contribution of asset {i}  ", float(mean), float(tail_error(tail, mean, boundary)))
 
 
 if __name__ == "__main__":

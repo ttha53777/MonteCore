@@ -19,7 +19,7 @@ public final class LocalRunner {
    * @throws InterruptedException if interrupted while waiting; blocks already running are finished
    *     first and the rest are abandoned
    */
-  public static RiskReport run(SimulationJob job, int threads) throws InterruptedException {
+  public static SimulationResult run(SimulationJob job, int threads) throws InterruptedException {
     if (threads <= 0) {
       throw new IllegalArgumentException("Thread count must be positive: " + threads);
     }
@@ -56,7 +56,7 @@ public final class LocalRunner {
       }
     }
     synchronized (aggregator) {
-      return aggregator.report();
+      return aggregator.result();
     }
   }
 }

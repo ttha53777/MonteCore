@@ -3,6 +3,7 @@ package io.github.ttha53777.montecore.engine.montecarlo;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -30,7 +31,7 @@ class AnalyticValidationTest {
     double densityAtVar = 2.059383840495194e-4;
     GbmModel model = new GbmModel(new double[] {0.05}, new double[] {0.2}, new double[][] {{1}});
 
-    RiskReport report = run(model, new Portfolio(1000), 1);
+    RiskReport report = run(model, new Portfolio(1000), 1).risk();
 
     assertClose(exactVar, report.valueAtRisk(), quantileError(densityAtVar));
     assertClose(
@@ -53,11 +54,25 @@ class AnalyticValidationTest {
             new double[] {1e-5, 2e-5, 3e-5},
             new double[][] {{1, 0.5, -0.25}, {0.5, 1, 0.125}, {-0.25, 0.125, 1}});
 
-    RiskReport report = run(model, new Portfolio(1e6, -2e6, 1.5e6), 1);
+    SimulationResult result = run(model, new Portfolio(1e6, -2e6, 1.5e6), 1);
+    RiskReport report = result.risk();
 
     assertClose(Z_99 * deviation, report.valueAtRisk(), quantileError(densityAtVar));
     assertClose(
         exactShortfall, report.expectedShortfall(), report.expectedShortfallStandardError());
+
+    // Position i contributes the fraction w[i] (C w)[i] / (w' C w) of expected shortfall. The first
+    // position is long but reduces risk, because it offsets the others.
+    double[] exactContributions = {-11.00191079259553, 60.83409497082234, 87.36811511767038};
+    List<RiskContribution> contributions = result.contributions();
+    double sum = 0;
+    for (int i = 0; i < exactContributions.length; i++) {
+      RiskContribution contribution = contributions.get(i);
+      assertClose(
+          exactContributions[i], contribution.expectedShortfall(), contribution.standardError());
+      sum += contribution.expectedShortfall();
+    }
+    assertEquals(report.expectedShortfall(), sum, 1e-10);
   }
 
   /** Repeats a small job with many seeds and counts how often the interval contains the truth. */
@@ -74,7 +89,7 @@ class AnalyticValidationTest {
           new SimulationJob(model, new Portfolio(1000), 1, CONFIDENCE, seed, 10_000, 10_000);
       RiskAggregator aggregator = new RiskAggregator(job);
       aggregator.add(BlockSimulator.simulate(job, 0));
-      RiskReport report = aggregator.report();
+      RiskReport report = aggregator.result().risk();
       if (report.valueAtRiskLower() <= exactVar && exactVar <= report.valueAtRiskUpper()) {
         varCovered++;
       }
@@ -89,7 +104,39 @@ class AnalyticValidationTest {
     assertEquals(0.95, shortfallCovered / (double) jobs, 0.029);
   }
 
-  private static RiskReport run(GbmModel model, Portfolio portfolio, double years)
+  /** The same check for contributions, in the normal limit, where the exact values are known. */
+  @Test
+  void contributionErrorsHaveTheirStatedCoverage() {
+    double[] exact = {-11.00191079259553, 60.83409497082234, 87.36811511767038};
+    GbmModel model =
+        new GbmModel(
+            new double[3],
+            new double[] {1e-5, 2e-5, 3e-5},
+            new double[][] {{1, 0.5, -0.25}, {0.5, 1, 0.125}, {-0.25, 0.125, 1}});
+    Portfolio portfolio = new Portfolio(1e6, -2e6, 1.5e6);
+    int jobs = 500;
+    int[] covered = new int[exact.length];
+    for (int seed = 0; seed < jobs; seed++) {
+      SimulationJob job = new SimulationJob(model, portfolio, 1, CONFIDENCE, seed, 10_000, 10_000);
+      RiskAggregator aggregator = new RiskAggregator(job);
+      aggregator.add(BlockSimulator.simulate(job, 0));
+      List<RiskContribution> contributions = aggregator.result().contributions();
+      for (int i = 0; i < exact.length; i++) {
+        RiskContribution contribution = contributions.get(i);
+        double error = Math.abs(contribution.expectedShortfall() - exact[i]);
+        if (error <= 1.96 * contribution.standardError()) {
+          covered[i]++;
+        }
+      }
+    }
+
+    // Three standard errors of a 95% proportion over 500 jobs is 0.029.
+    for (int count : covered) {
+      assertEquals(0.95, count / (double) jobs, 0.029);
+    }
+  }
+
+  private static SimulationResult run(GbmModel model, Portfolio portfolio, double years)
       throws InterruptedException {
     return LocalRunner.run(
         new SimulationJob(model, portfolio, years, CONFIDENCE, 42, PATHS, 10_000), 4);
