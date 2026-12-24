@@ -1,38 +1,42 @@
 package io.github.ttha53777.montecore.engine.portfolio;
 
 /**
- * How unevenly a portfolio's money is spread, ignoring how its assets move together. See risk
- * contributions in the {@code simulation} package to find risk that is concentrated even though the
- * money is not.
+ * How unevenly a portfolio is spread over its assets, ignoring how the assets move together. See
+ * risk contributions in the {@code simulation} package to find risk that is concentrated even
+ * though the portfolio looks spread out.
  *
- * <p>Weights are shares of gross market value, so a short position counts as much as a long one.
+ * <p>Weights are based on each asset's total {@link Portfolio#exposure}, so an option counts as the
+ * holding it currently behaves like, and offsets other positions in the same asset. A net short
+ * exposure counts as much as a long one. Exposure describes small price moves only: a portfolio can
+ * have none and still lose heavily in a large move.
  *
- * @param herfindahlIndex sum of squared weights, from {@code 1 / positions} when evenly spread to 1
- *     when everything is in one position
- * @param effectivePositions number of equal positions that would give the same index
- * @param largestWeight weight of the largest position
+ * @param herfindahlIndex sum of squared weights, from {@code 1 / assets} when evenly spread to 1
+ *     when everything is in one asset
+ * @param effectiveAssets number of equal exposures that would give the same index
+ * @param largestWeight weight of the largest exposure
  */
-public record Concentration(
-    double herfindahlIndex, double effectivePositions, double largestWeight) {
+public record Concentration(double herfindahlIndex, double effectiveAssets, double largestWeight) {
 
   /**
    * Measures a portfolio.
    *
-   * @throws IllegalArgumentException if every position is zero, because weights are then undefined
+   * @throws IllegalArgumentException if no asset has any exposure, because weights are then
+   *     undefined
    */
   public static Concentration of(Portfolio portfolio) {
+    double[] exposures = portfolio.assetExposures();
     double largest = 0;
-    for (int i = 0; i < portfolio.size(); i++) {
-      largest = Math.max(largest, Math.abs(portfolio.marketValue(i)));
+    for (double exposure : exposures) {
+      largest = Math.max(largest, Math.abs(exposure));
     }
     if (largest == 0) {
-      throw new IllegalArgumentException("Portfolio has no market value");
+      throw new IllegalArgumentException("Portfolio has no exposure to any asset");
     }
     // Dividing by the largest first means that extreme values cannot overflow.
     double sum = 0;
     double squares = 0;
-    for (int i = 0; i < portfolio.size(); i++) {
-      double relative = Math.abs(portfolio.marketValue(i)) / largest;
+    for (double exposure : exposures) {
+      double relative = Math.abs(exposure) / largest;
       sum += relative;
       squares += relative * relative;
     }

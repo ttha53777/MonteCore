@@ -1,5 +1,6 @@
 package io.github.ttha53777.montecore.benchmarks;
 
+import io.github.ttha53777.montecore.engine.portfolio.LinearPosition;
 import io.github.ttha53777.montecore.engine.portfolio.Portfolio;
 import io.github.ttha53777.montecore.engine.portfolio.Position;
 import io.github.ttha53777.montecore.engine.simulation.GbmModel;
@@ -23,7 +24,7 @@ final class Jobs {
       drifts[i] = 0.05;
       volatilities[i] = 0.1 + 0.3 * i / assets;
       names.add("ASSET_" + i);
-      positions.add(new Position(names.get(i), i % 4 == 3 ? -500 : 1000));
+      positions.add(new LinearPosition(names.get(i), i % 4 == 3 ? -500 : 1000));
       Arrays.fill(correlation[i], 0.3);
       correlation[i][i] = 1;
     }

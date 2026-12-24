@@ -1,7 +1,7 @@
 package io.github.ttha53777.montecore.engine;
 
+import io.github.ttha53777.montecore.engine.portfolio.LinearPosition;
 import io.github.ttha53777.montecore.engine.portfolio.Portfolio;
-import io.github.ttha53777.montecore.engine.portfolio.Position;
 import java.util.List;
 import java.util.stream.IntStream;
 
@@ -17,7 +17,7 @@ public final class TestAssets {
   public static Portfolio portfolio(double... marketValues) {
     return new Portfolio(
         IntStream.range(0, marketValues.length)
-            .mapToObj(i -> new Position("A" + i, marketValues[i]))
+            .mapToObj(i -> new LinearPosition("A" + i, marketValues[i]))
             .toList());
   }
 }

@@ -3,8 +3,8 @@ package io.github.ttha53777.montecore.data;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import io.github.ttha53777.montecore.engine.market.PriceHistory;
+import io.github.ttha53777.montecore.engine.portfolio.LinearPosition;
 import io.github.ttha53777.montecore.engine.portfolio.Portfolio;
-import io.github.ttha53777.montecore.engine.portfolio.Position;
 import io.github.ttha53777.montecore.engine.simulation.GbmEstimator;
 import io.github.ttha53777.montecore.engine.simulation.GbmModel;
 import io.github.ttha53777.montecore.engine.simulation.HistoricalSimulation;
@@ -27,11 +27,11 @@ class SyntheticDatasetTest {
     Portfolio portfolio =
         new Portfolio(
             List.of(
-                new Position("BOND", 40_000),
-                new Position("TECH_A", 25_000),
-                new Position("TECH_C", -10_000)));
+                new LinearPosition("BOND", 40_000),
+                new LinearPosition("TECH_A", 25_000),
+                new LinearPosition("TECH_C", -10_000)));
 
-    SimulationResult result = HistoricalSimulation.run(portfolio, history, 0.99);
+    SimulationResult result = HistoricalSimulation.run(portfolio, history, 252, 0.99);
 
     assertEquals(1085.0839103233184, result.risk().valueAtRisk(), 1e-8);
     assertEquals(952.7919276616918, result.risk().valueAtRiskLower(), 1e-8);

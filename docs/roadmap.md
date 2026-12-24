@@ -31,7 +31,7 @@ Exit criteria:
 ## Phase 2: Risk analysis and baseline
 
 **Nearly complete.** Concentration measures, contributions to expected shortfall, stress scenarios,
-historical simulation, and model estimation are implemented. Benchmarks have a
+historical simulation, model estimation, and European options are implemented. Benchmarks have a
 [provisional baseline](benchmarks.md). What remains is a baseline from a quiet machine, including x86-64.
 
 Exit criteria:
@@ -41,10 +41,10 @@ Exit criteria:
 
 ## Phase 3: Distributed execution
 
-Before this phase starts, the engine needs a workload that is expensive enough to benefit. Today's simple
-positions run quickly on one machine. The
-[proposed design](design/options.md) adds options in two steps, the second of which needs that much
-computation.
+Before this phase starts, the engine needs a workload that is expensive enough to benefit. Today's positions
+run quickly on one machine. The [options design](design/options.md) has two steps. The first, European
+options, is implemented. The second, worst-of options, is expected to need that much computation, and this
+phase starts only if measurements confirm it.
 
 The `protocol`, `coordinator`, and `worker` modules, with gRPC communication, pull-based leases, and a
 Docker Compose cluster.

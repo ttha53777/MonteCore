@@ -67,7 +67,52 @@ public final class NormalDistribution {
     1.0
   };
 
+  private static final double[] CDF_NUMERATOR = {
+    3.52624965998911e-2,
+    0.700383064443688,
+    6.37396220353165,
+    33.912866078383,
+    112.079291497871,
+    221.213596169931,
+    220.206867912376
+  };
+  private static final double[] CDF_DENOMINATOR = {
+    8.83883476483184e-2,
+    1.75566716318264,
+    16.064177579207,
+    86.7807322029461,
+    296.564248779674,
+    637.333633378831,
+    793.826512519948,
+    440.413735824752
+  };
+
   private NormalDistribution() {}
+
+  /**
+   * Returns the probability that a standard normal variable is at most {@code x}.
+   *
+   * <p>Uses Hart's rational approximation, as given by West. The absolute error is below 1e-15. The
+   * relative error grows in the far lower tail, to about 1e-8 beyond -5.
+   *
+   * @see <a href="https://doi.org/10.1002/wilm.42820050114">West, "Better approximations to
+   *     cumulative normal functions" (2005)</a>
+   */
+  public static double cdf(double x) {
+    double magnitude = Math.abs(x);
+    double density = StrictMath.exp(-0.5 * magnitude * magnitude);
+    double tail;
+    if (magnitude < 7.07106781186547) {
+      tail = density * ratio(CDF_NUMERATOR, CDF_DENOMINATOR, magnitude);
+    } else {
+      double fraction = magnitude + 0.65;
+      for (int i = 4; i >= 1; i--) {
+        fraction = magnitude + i / fraction;
+      }
+      tail = density / fraction / 2.506628274631;
+    }
+    return x > 0 ? 1 - tail : tail;
+  }
 
   /**
    * Returns the value below which a standard normal variable falls with probability {@code p}.

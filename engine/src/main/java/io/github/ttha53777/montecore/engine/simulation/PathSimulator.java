@@ -17,22 +17,24 @@ final class PathSimulator implements OutcomeSource {
   private final RandomStream random;
   private final double[] normals;
   private final double[] shocks;
+  private final double[] returns;
 
   PathSimulator(SimulationJob job) {
     this.job = job;
-    int assets = job.portfolio().size();
+    int assets = job.model().assets().size();
     means = job.model().meanLogReturns(job.horizonYears());
     deviations = job.model().logReturnDeviations(job.horizonYears());
     random = new RandomStream(job.seed(), ASSET_RETURNS_STREAM);
     normals = new double[assets];
     shocks = new double[assets];
+    returns = new double[assets];
   }
 
   /**
    * Writes each position's loss to {@code positionLosses}.
    *
-   * <p>Prices are sampled directly at the horizon. For this model that is exact, so there is no
-   * time-step error.
+   * <p>Implied volatilities stay constant. Prices are sampled directly at the horizon. For this
+   * model that is exact, so there is no time-step error.
    */
   @Override
   public void positionLosses(long path, double[] positionLosses) {
@@ -40,8 +42,8 @@ final class PathSimulator implements OutcomeSource {
     job.model().factor().correlate(normals, shocks);
     for (int asset = 0; asset < shocks.length; asset++) {
       // StrictMath, because Math.expm1 may differ between platforms.
-      double simpleReturn = StrictMath.expm1(means[asset] + deviations[asset] * shocks[asset]);
-      positionLosses[asset] = -(job.portfolio().marketValue(asset) * simpleReturn);
+      returns[asset] = StrictMath.expm1(means[asset] + deviations[asset] * shocks[asset]);
     }
+    job.portfolio().computeLosses(returns, job.horizonYears(), 0, positionLosses);
   }
 }
