@@ -90,7 +90,7 @@ it.
 
 **The three methods answer different questions.** The first treats every past day alike. The second scales past changes
 to how volatile each asset is now, so it rises in turbulent markets and falls in calm ones, as here. In
-[tests on a century of prices](docs/design/heavier-tails.md#evidence), it was the most reliable guide to the next day.
+[tests on 93 years of prices](docs/backtest.md), it was the most reliable guide to the next day.
 Calm can end quickly, so do not rely on it alone. The third has the least random error, but the tests found that it
 understates large losses.
 

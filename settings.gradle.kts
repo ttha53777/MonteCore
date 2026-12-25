@@ -12,6 +12,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "montecore"
 
+include("backtest")
 include("benchmarks")
 include("cli")
 include("cluster")

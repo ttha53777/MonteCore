@@ -1,6 +1,6 @@
 # Design: more realistic extreme losses
 
-**Status: approved.** The first of the two [pull requests](#pull-requests) is implemented.
+**Status: approved.** Both [pull requests](#pull-requests) are implemented.
 
 ## The problem
 
@@ -11,6 +11,9 @@ turbulent spells**, and MonteCore treats every past day alike.
 This proposes to fix the larger part first, with a change that needs no new random numbers.
 
 ## Evidence
+
+These are the first results, from throwaway programs in Python. The engine's own [backtest](../backtest.md) has since
+confirmed them for the methods that it includes.
 
 Each method predicted the next day's 99% value at risk and expected shortfall from the previous 1,000 days, on each of
 24,360 days from March 1933 to October 2026. The data is the daily returns of 10 US industry portfolios from
@@ -43,8 +46,7 @@ The averages hide when methods fail. In 2008, about 2.5 days should have exceede
 - The settings were not tuned. With 613 or 1,500 days instead of 1,000, or a slower decay of 0.97, the proposed method
   still gave 0.90% to 1.10% on every portfolio, and unadjusted price changes 1.21% to 1.37%.
 
-**What this does not show.** The test used portfolios of shares only, in one country. The programs were throwaway ones,
-in Python, apart from the engine.
+**What this does not show.** The test used portfolios of shares only, in one country.
 
 ## Proposal
 
@@ -94,7 +96,7 @@ calm market can turn quickly, and the first day of a crisis can surprise any met
 - Adjusted returns equal those from an independent Python program, as existing reference tests do.
 - If volatility never changes, results equal those of the unadjusted method.
 - **The evidence becomes repeatable.** A development-only module runs this backtest with the engine itself, on a file the
-  reader downloads. Its results replace the tables above.
+  reader downloads.
 
 ## What it does not solve
 
