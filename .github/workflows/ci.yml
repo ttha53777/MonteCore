@@ -34,3 +34,17 @@ jobs:
           cache: gradle
       - run: ./gradlew build installDist
       - run: cluster/test.sh
+      - name: Temporary reproduction
+        shell: bash
+        run: |
+          cd cluster
+          docker compose up --detach
+          set +e
+          old=0; new=0
+          for i in $(seq 200); do
+            docker compose ps --quiet worker | head -n 1 > /dev/null; c=$?
+            [ $c = 0 ] || { old=$((old+1)); last=$c; }
+            workers=$(docker compose ps --quiet worker) || new=$((new+1))
+          done
+          echo "REPRO old=$old/200 last=$last new=$new/200"
+          docker compose down --timeout 0
