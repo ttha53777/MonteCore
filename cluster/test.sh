@@ -25,7 +25,8 @@ trap 'docker compose down --timeout 0' EXIT
 docker compose up --build --detach
 
 coordinator=$(docker compose ps --quiet coordinator)
-victim=$(docker compose ps --quiet worker | head -n 1)
+workers=$(docker compose ps --quiet worker)
+victim=${workers%%$'\n'*} # The first line. Piping to head can fail, because it stops reading early.
 
 wait_for_log "$victim" "Started job"
 sleep 3 # Let it finish some blocks, and be in the middle of others.
