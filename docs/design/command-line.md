@@ -1,6 +1,7 @@
 # Design: command-line tool
 
-**Status: proposed.** Nothing here is implemented.
+**Status: approved.** The first of the [two steps](#proposal) is implemented. The [README](../../README.md#measure-a-portfolio)
+describes the tool as it is.
 
 ## What this is for
 
@@ -101,6 +102,7 @@ One JSON file:
 | `--confidence <fraction>` | 0.99 | Confidence level |
 | `--days <number>` | 1 | Trading days to look ahead, with 252 in a year |
 | `--paths <number>` | 1,000,000 | Simulated outcomes |
+| `--pricing-paths <number>` | 10,000 | Simulated paths for each price of a worst-of option |
 | `--seed <number>` | 1 | Selects the random numbers |
 | `--json` | off | Prints every figure at full precision, for other programs |
 
@@ -112,13 +114,17 @@ others.
 - **Short price histories.** At 99% confidence, the engine refuses to measure past price changes from fewer than 563
   daily changes, which is over two years. It needs 223 at 97.5% and 110 at 95%. The tool then prints the model's result,
   and says why the other is missing and how many changes it needs. It never quietly lowers the confidence level.
-- **More than one day.** Past price changes are measured over one day only. With `--days 10` that row says "1 day only",
+- **More than one day.** Past price changes are measured over one day only. With `--days 10` that row says so,
   because multiplying it by the square root of 10 would assume the normal distribution that it exists to avoid.
+- **Errors that ± leaves out.** It covers sampling only. The report says so when there are too few prices to know the
+  model's volatilities within 5%, and when worst-of options are priced by simulation.
+- **Prices that are not daily.** Weekly prices would make volatility more than twice too high, so the tool refuses
+  dates that are more than 3 days apart on average.
 - **Mistakes in the file.** An unknown or repeated field is an error, because ignoring a misspelled
   `volatilityChange` would hide a loss. Messages name the file, the position, and what to do:
 
   ```text
-  portfolio.json: position 5 (TECH_A_PUT): expiry 2025-09-19 is before the last price, 2025-10-01
+  portfolio.json: position 5 (TECH_A_PUT): expiry 2025-09-19 is not after the last price, 2025-10-01
   ```
 
 - **Exit status.** 0 for success, 2 for a mistake in the input, and 1 for anything unexpected. Results go to standard
@@ -159,7 +165,9 @@ Two pull requests, in this order:
 1. **The `cli` module,** with the example as files that can be run, and a README that starts with it.
 2. **A first release, 0.1.0,** with a zip file to download from GitHub.
 
-## Decisions to make
+## Decisions
+
+All three were approved as recommended.
 
 1. **Input format.** *Recommended:* one JSON file for positions and scenarios. *Alternative:* a CSV of positions, which
    is easier to export from a spreadsheet but fits options poorly and needs a second file for scenarios.

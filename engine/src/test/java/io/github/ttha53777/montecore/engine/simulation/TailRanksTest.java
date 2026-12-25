@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class TailRanksTest {
 
@@ -36,6 +37,15 @@ class TailRanksTest {
 
     assertEquals(80, ranks.upper());
     assertEquals(121, ranks.lower());
+  }
+
+  @ParameterizedTest
+  @ValueSource(doubles = {0.01, 0.5, 0.95, 0.975, 0.99, 0.999})
+  void findsTheSmallestPathCountForAnInterval(double confidence) {
+    int minimum = TailRanks.minimumPaths(confidence);
+
+    TailRanks unused = TailRanks.of(minimum, confidence);
+    assertThrows(IllegalArgumentException.class, () -> TailRanks.of(minimum - 1, confidence));
   }
 
   @Test

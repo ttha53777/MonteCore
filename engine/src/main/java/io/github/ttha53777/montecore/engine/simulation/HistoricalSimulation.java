@@ -49,6 +49,14 @@ public final class HistoricalSimulation {
         () -> outcomes(portfolio, prices, periodYears));
   }
 
+  /**
+   * Returns the fewest periods that are enough to measure risk at a confidence level. A history has
+   * one period fewer than it has dates.
+   */
+  public static int minimumPeriods(double confidence) {
+    return TailRanks.minimumPaths(confidence);
+  }
+
   /** Returns a source that holds a buffer, so it must not be shared between threads. */
   private static OutcomeSource outcomes(
       Portfolio portfolio, PriceHistory prices, double periodYears) {

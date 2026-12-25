@@ -11,9 +11,9 @@ whether it runs on one thread or many machines, on x86-64 or ARM64, with or with
 
 ## Status
 
-**Early development.** MonteCore is a Java library that estimates portfolio risk on one machine, or on several
-for expensive jobs. With four workers, a long job ran [3.9 times faster](#speedup) than on one machine, with
-exactly the same result. Its API will change.
+**Early development.** MonteCore is a command-line tool and a Java library that estimate portfolio risk on one
+machine. The library can also use several for expensive jobs. With four workers, a long job ran
+[3.9 times faster](#speedup) than on one machine, with exactly the same result. The API and file formats will change.
 
 | Capability | State |
 |---|---|
@@ -45,7 +45,79 @@ cd MonteCore
 `build` compiles with Error Prone, checks formatting, and runs the tests. To fix formatting, run
 `./gradlew spotlessApply`.
 
-## Example
+## Measure a portfolio
+
+You need Java 21 or later and two files: your positions, and the past daily prices of their assets. This uses the
+examples in this repository, which contain no real market data.
+
+```sh
+./gradlew :cli:installDist
+cli/build/install/montecore/bin/montecore risk examples/portfolio.json --prices datasets/synthetic-prices.csv
+```
+
+It takes about a second and prints:
+
+```text
+Portfolio on 2025-10-01, from 1,500 daily price changes since 2020-01-01
+
+Loss over 1 day, at 99% confidence        Value at risk    Expected shortfall
+  Past price changes                              6,104         9,448 ± 1,594
+  Normal model fitted to the same prices          6,007            6,873 ± 12
+  Both assume that the future is like these prices. The model also understates extreme losses.
+  Implied volatility is held constant, which understates the risk of sold options.
+
+Position               Value   Share of expected shortfall (model)
+  TECH_A              30,597                                   26%
+  TECH_B              30,251                                   30%
+  TECH_C              30,979                                   28%
+  BOND                30,832                                    0%
+  TECH_A_PUT          -1,979                                   15%
+  Total              120,680                                  100%
+
+Scenario                                          Loss
+  Tech -30%, volatility up 20 points            37,348
+```
+
+**Read this as:** on 1 day in 100 the loss should be more than about 6,000, and on those days it averages 6,900 to
+9,400. The bond is a quarter of the money and almost none of the risk. The sold put is worth little and carries 15% of
+it.
+
+### Files
+
+**Prices** are a CSV file with one row per trading day, oldest first. Adjust them for splits and dividends, because an
+unadjusted split looks like a crash. The last row is used as the current prices.
+
+```text
+date,TECH_A,BOND
+2025-09-30,154.10,77.05
+2025-10-01,152.98,77.08
+```
+
+**The portfolio** is a JSON file like [`examples/portfolio.json`](examples/portfolio.json). Everything must be in one
+currency.
+
+| Position `type` | Fields |
+|---|---|
+| `holding` | `asset`, `quantity` |
+| `european-option` | `asset`, `option` (`call` or `put`), `quantity`, `strike`, `expiry`, `impliedVolatility` |
+| `worst-of-option` | `name`, `option`, `notional`, `strike`, `expiry`, `underlyings` (each with `asset`, `referencePrice`, `impliedVolatility`), `correlation` |
+
+- A negative `quantity` or `notional` means the position was sold.
+- An option's `quantity` is in units of its asset, so 3 contracts of 100 shares are 300.
+- Rates, volatilities, and changes are fractions: 0.38 is 38%.
+- `riskFreeRate` is needed if there are options. `name` is optional for the first two types, and defaults to the asset.
+- `scenarios` are optional. Assets that a scenario does not mention stay unchanged.
+
+**Options are valued as European,** which cannot be exercised early. Most listed stock options in the United States can
+be, and may be worth more.
+
+Each worst-of option takes tens of seconds at the default settings. Fewer `--paths` or `--pricing-paths` are faster
+and less precise.
+
+Run `montecore --help` for the settings. At 99% confidence, past price changes are measured only if there are at least
+563, which is over two years. With `--json`, every figure is printed at full precision for other programs to use.
+
+## Use it from Java
 
 This portfolio holds four assets worth 25,000 each. The first three tend to fall together, and the
 fourth is a low-risk asset.

@@ -24,18 +24,10 @@ record TailRanks(double tailPaths, int wholeTailPaths, int upper, int lower) {
       throw new IllegalArgumentException(
           "Confidence must be strictly between 0 and 1: " + confidence);
     }
-    // Decimal arithmetic, because in binary 1 - 0.99 is slightly off and can shift a rank by one.
-    BigDecimal exactTailPaths =
-        BigDecimal.ONE
-            .subtract(BigDecimal.valueOf(confidence))
-            .multiply(BigDecimal.valueOf(pathCount));
+    BigDecimal exactTailPaths = tailPaths(pathCount, confidence);
     double tailPaths = exactTailPaths.doubleValue();
-
-    // The number of paths beyond the true VaR is binomial, approximated here as normal. Rounding
-    // outward keeps the interval conservative.
-    double margin = Z_95 * Math.sqrt(tailPaths * confidence);
-    double upper = Math.floor(tailPaths - margin);
-    double lower = Math.ceil(tailPaths + margin) + 1;
+    double upper = upper(tailPaths, confidence);
+    double lower = lower(tailPaths, confidence);
     if (upper < 1 || lower > pathCount) {
       throw new IllegalArgumentException(
           pathCount
@@ -49,6 +41,41 @@ record TailRanks(double tailPaths, int wholeTailPaths, int upper, int lower) {
     }
     int whole = exactTailPaths.setScale(0, RoundingMode.FLOOR).intValueExact();
     return new TailRanks(tailPaths, whole, (int) upper, (int) lower);
+  }
+
+  /** Decimal, because in binary 1 - 0.99 is slightly off and can shift a rank by one. */
+  private static BigDecimal tailPaths(long pathCount, double confidence) {
+    return BigDecimal.ONE
+        .subtract(BigDecimal.valueOf(confidence))
+        .multiply(BigDecimal.valueOf(pathCount));
+  }
+
+  // The number of paths beyond the true VaR is binomial, approximated here as normal. Rounding
+  // outward keeps the interval conservative.
+
+  private static double upper(double tailPaths, double confidence) {
+    return Math.floor(tailPaths - Z_95 * Math.sqrt(tailPaths * confidence));
+  }
+
+  private static double lower(double tailPaths, double confidence) {
+    return Math.ceil(tailPaths + Z_95 * Math.sqrt(tailPaths * confidence)) + 1;
+  }
+
+  /** Returns the fewest paths that are enough for {@link #of}, or the largest int if more are. */
+  static int minimumPaths(double confidence) {
+    // Once there are enough paths, more are also enough, so halving finds the first such count.
+    int tooFew = 0;
+    int enough = Integer.MAX_VALUE;
+    while (enough - tooFew > 1) {
+      int middle = tooFew + (enough - tooFew) / 2;
+      double tailPaths = tailPaths(middle, confidence).doubleValue();
+      if (upper(tailPaths, confidence) >= 1 && lower(tailPaths, confidence) <= middle) {
+        enough = middle;
+      } else {
+        tooFew = middle;
+      }
+    }
+    return enough;
   }
 
   /** Returns the rank of VaR: the smallest loss not exceeded with the required probability. */
