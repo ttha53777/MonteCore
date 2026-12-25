@@ -62,6 +62,11 @@ public record SimulationJob(
     return (int) Math.min(blockSize, pathCount - firstPath(block));
   }
 
+  /** Returns how many of a block's paths are in its result: those that could affect the job's. */
+  public int resultPathsInBlock(int block) {
+    return Math.min(pathsInBlock(block), tailRanks().lower());
+  }
+
   TailRanks tailRanks() {
     return TailRanks.of(pathCount, confidence);
   }

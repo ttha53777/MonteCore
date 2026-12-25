@@ -2,6 +2,7 @@
 errorprone = "2.54.0"
 errorprone-plugin = "5.2.0"
 google-java-format = "2.0.0"
+grpc = "1.86.0"
 jmh = "1.37"
 junit = "6.1.3"
 protobuf = "4.37.1"
@@ -11,6 +12,10 @@ spotless = "8.12.0"
 [libraries]
 errorprone-core = { module = "com.google.errorprone:error_prone_core", version.ref = "errorprone" }
 errorprone-gradle-plugin = { module = "net.ltgt.gradle:gradle-errorprone-plugin", version.ref = "errorprone-plugin" }
+grpc-codegen = { module = "io.grpc:protoc-gen-grpc-java", version.ref = "grpc" }
+grpc-netty = { module = "io.grpc:grpc-netty-shaded", version.ref = "grpc" }
+grpc-protobuf = { module = "io.grpc:grpc-protobuf", version.ref = "grpc" }
+grpc-stub = { module = "io.grpc:grpc-stub", version.ref = "grpc" }
 jmh-core = { module = "org.openjdk.jmh:jmh-core", version.ref = "jmh" }
 jmh-generator = { module = "org.openjdk.jmh:jmh-generator-annprocess", version.ref = "jmh" }
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }

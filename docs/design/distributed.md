@@ -1,7 +1,7 @@
 # Design: distributed execution
 
-**Status: in progress.** The messages that carry jobs and results are implemented. Nothing runs on several
-machines yet. The [decisions](#decisions) at the end need approval.
+**Status: approved.** The coordinator and worker are implemented, but have only been tested on one machine. The
+Docker Compose cluster and measurements are still to come.
 
 ## What this is for
 
@@ -41,8 +41,8 @@ Workers start every call, so only the coordinator needs an open port.
 
 | Call | Worker sends | Coordinator returns |
 |---|---|---|
-| `GetJob` | Engine digest | Job ID and all the job's inputs |
-| `GetBlock` | Job ID | A block, or "ask again later", or "job over" |
+| `GetJob` | Source digest | Job ID and all the job's inputs |
+| `GetBlock` | Job ID | A block, or "job over" |
 | `PutResult` | Job ID, block, worst paths and losses, or an error | Acknowledgement |
 
 - **Each thread handles one block at a time.** It waits for one round trip between blocks. At 1,000 paths, a
@@ -52,8 +52,10 @@ Workers start every call, so only the coordinator needs an open port.
   which are deterministic. This happens once per worker for each job, because portfolios are shared between
   threads. The constructors also validate everything again.
 - **The order of positions and assets is part of the job.** It decides which random numbers each one gets.
-- **Engine versions must match exactly.** A different engine could return plausible but different bits. The
-  build computes a digest of the engine's source, and the coordinator refuses workers whose digest differs.
+- **Versions must match exactly.** A different engine could return plausible but different bits. The build
+  computes a digest of the engine's and protocol's source, and the coordinator refuses workers whose digest
+  differs.
+- **A worker never has to wait for a block.** Until the job is over, there is always an unfinished one to repeat.
 - **Losses travel as 64-bit values**, so no bits change. Tests must include `-0.0` and subnormal numbers.
 
 ### Message sizes
@@ -110,6 +112,7 @@ Docker Compose cluster, will slow each other down at the end of a job.
 | A worker runs out of memory or crashes | Its blocks are repeated elsewhere |
 | Two results for a block differ | The job fails, because reproducibility is broken |
 | A malformed result: wrong paths, wrong count, or a loss that is not finite | The job fails |
+| A connection is lost | The worker drops its current blocks and joins again. They are repeated |
 | Every worker is lost | The job waits for one to connect. The caller can interrupt it |
 | The coordinator is lost | The job is lost. Phase 4 adds a log of completed blocks |
 
@@ -126,8 +129,8 @@ times as many cores as the coordinator. It could be distributed as well if that 
 
 ## Security
 
-There is no authentication or encryption, so this is only for a trusted private network. The server listens on
-the local machine unless told otherwise. Anyone who can reach the port can read the portfolio and send false
+There is no authentication or encryption, so this is only for a trusted private network. The caller must say
+which address to listen on. Anyone who can reach the port can read the portfolio and send false
 results.
 
 ## Modules and dependencies
@@ -137,7 +140,7 @@ results.
 - `worker`: the worker program.
 
 gRPC and Protobuf become the first runtime dependencies. `engine` still has none and does not know about them.
-It needs a few additions: accessors for a job's inputs, and a public way to read and rebuild a block result.
+It needed a few additions: accessors for a job's inputs, and a public way to read and rebuild a block result.
 
 ## Proposal
 
@@ -158,9 +161,11 @@ Three pull requests, in this order:
 
 ## Decisions
 
+All three were approved as written.
+
 1. **Coordinator:** a library inside the caller's program. *Alternative:* a long-running service that accepts
    jobs, which is more familiar but adds an API, storage, and a job format before any of them is needed.
 2. **Lost workers:** repeat unfinished blocks when workers are idle, starting in Phase 3. *Alternative:* leases
-   with expiry in Phase 4, as the roadmap says now. Until then, one lost worker would hang a job.
+   with expiry in Phase 4, as the roadmap says now. Until then, one lost worker would have hung a job.
 3. **Speedup:** rent several identical machines for a short time to measure it. *Alternative:* publish only
    the cost of distribution, and make no claim about speed.
