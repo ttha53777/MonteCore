@@ -41,12 +41,8 @@ final class JsonReport {
           .put("value", analysis.portfolio().currentValue(i));
     }
 
-    ObjectNode historical = root.putObject("historical");
-    if (analysis.historical().isPresent()) {
-      addRisk(historical, analysis.historical().get());
-    } else {
-      historical.put("notAvailable", analysis.historicalProblem());
-    }
+    addMeasurement(root.putObject("historical"), analysis.historical());
+    addMeasurement(root.putObject("historicalAtCurrentVolatility"), analysis.currentVolatility());
     addRisk(root.putObject("model"), analysis.model());
 
     ArrayNode scenarios = root.putArray("scenarios");
@@ -59,6 +55,14 @@ final class JsonReport {
       }
     }
     return MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(root) + "\n";
+  }
+
+  private static void addMeasurement(ObjectNode object, Analysis.Measurement measurement) {
+    if (measurement.risk().isPresent()) {
+      addRisk(object, measurement.risk().get());
+    } else {
+      object.put("notAvailable", measurement.problem());
+    }
   }
 
   private static void addRisk(ObjectNode object, Analysis.Risk risk) {

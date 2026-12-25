@@ -25,14 +25,16 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /**
  * Everything that a report contains.
  *
  * @param changes number of daily price changes
- * @param historical risk from past price changes, unless there is a reason not to measure it
- * @param historicalProblem that reason, or empty
+ * @param historical risk from past price changes
+ * @param currentVolatility risk from past price changes, scaled to each asset's current volatility
  */
 record Analysis(
     Arguments arguments,
@@ -40,8 +42,8 @@ record Analysis(
     LocalDate firstDate,
     LocalDate lastDate,
     int changes,
-    Optional<Risk> historical,
-    String historicalProblem,
+    Measurement historical,
+    Measurement currentVolatility,
     Risk model,
     List<StressResult> scenarios) {
 
@@ -60,6 +62,9 @@ record Analysis(
       return new Risk(result.risk(), result.contributions(threads));
     }
   }
+
+  /** Either a risk, or the problem that prevented measuring it. */
+  record Measurement(Optional<Risk> risk, String problem) {}
 
   static Analysis run(Arguments arguments)
       throws IOException, InputException, InterruptedException {
@@ -90,26 +95,26 @@ record Analysis(
     }
 
     int threads = Runtime.getRuntime().availableProcessors();
-    String problem = historicalProblem(arguments, changes);
-    Optional<Risk> historical =
-        problem.isEmpty()
-            ? Optional.of(
-                Risk.of(
-                    HistoricalSimulation.run(
-                        portfolio, history, TRADING_DAYS_PER_YEAR, arguments.confidence()),
-                    threads))
-            : Optional.empty();
+    double confidence = arguments.confidence();
+    Measurement historical =
+        measure(
+            arguments,
+            changes,
+            HistoricalSimulation.minimumPeriods(confidence),
+            () -> HistoricalSimulation.run(portfolio, history, TRADING_DAYS_PER_YEAR, confidence));
+    Measurement currentVolatility =
+        measure(
+            arguments,
+            changes,
+            HistoricalSimulation.minimumPeriodsAtCurrentVolatility(confidence),
+            () ->
+                HistoricalSimulation.runAtCurrentVolatility(
+                    portfolio, history, TRADING_DAYS_PER_YEAR, confidence));
     GbmModel model =
         GbmEstimator.estimate(history.select(portfolio.assets()), TRADING_DAYS_PER_YEAR);
     SimulationJob job =
         new SimulationJob(
-            model,
-            portfolio,
-            horizon,
-            arguments.confidence(),
-            arguments.seed(),
-            arguments.paths(),
-            BLOCK_SIZE);
+            model, portfolio, horizon, confidence, arguments.seed(), arguments.paths(), BLOCK_SIZE);
     return new Analysis(
         arguments,
         portfolio,
@@ -117,7 +122,7 @@ record Analysis(
         last,
         changes,
         historical,
-        problem,
+        currentVolatility,
         Risk.of(LocalRunner.run(job, threads), threads),
         List.copyOf(scenarios));
   }
@@ -131,14 +136,19 @@ record Analysis(
     }
   }
 
-  private static String historicalProblem(Arguments arguments, int changes) {
+  /** Uses past price changes, which are over one day, if there are enough. */
+  private static Measurement measure(
+      Arguments arguments, int changes, int needed, Supplier<SimulationResult> method)
+      throws InterruptedException {
     if (arguments.days() != 1) {
-      return "measured over 1 day only";
+      return new Measurement(Optional.empty(), "measured over 1 day only");
     }
-    int needed = HistoricalSimulation.minimumPeriods(arguments.confidence());
-    return changes < needed
-        ? String.format("needs %,d daily changes, not %,d", needed, changes)
-        : "";
+    if (changes < needed) {
+      return new Measurement(
+          Optional.empty(),
+          String.format(Locale.ROOT, "needs %,d daily changes, not %,d", needed, changes));
+    }
+    return new Measurement(Optional.of(Risk.of(method.get(), 1)), "");
   }
 
   /** The engine checks this too, but its message is in years. */

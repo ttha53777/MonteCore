@@ -16,6 +16,8 @@ It should answer three questions:
 
 ## Example
 
+This is the first version. The [README](../../README.md#measure-a-portfolio) shows the current one.
+
 ```sh
 montecore risk portfolio.json --prices prices.csv
 ```

@@ -45,6 +45,12 @@ Exit criteria:
 **Implemented.** The `montecore risk` command measures a portfolio from two files, without writing Java. See the
 [design](design/command-line.md).
 
+## Realistic extreme losses
+
+**In progress.** Historical simulation can scale past price changes to current volatility. What remains is a backtest
+that others can run. See the [design](design/heavier-tails.md), which also explains why a heavier-tailed model comes
+later, if at all.
+
 ## Phase 3: Distributed execution
 
 **Implemented.** Jobs run on workers over gRPC, and survive losing them. CI checks this on a Docker Compose

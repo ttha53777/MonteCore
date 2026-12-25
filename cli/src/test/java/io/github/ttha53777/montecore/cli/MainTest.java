@@ -74,6 +74,9 @@ class MainTest {
                     "TECH_A_PUT", "TECH_A", OptionType.PUT, -300, 145, 79 / 365.0, 0.38)),
             new Market(Map.of("TECH_A", a), 0.03));
     assertRisk(HistoricalSimulation.run(portfolio, history, 252, 0.99), json.get("historical"));
+    assertRisk(
+        HistoricalSimulation.runAtCurrentVolatility(portfolio, history, 252, 0.99),
+        json.get("historicalAtCurrentVolatility"));
     assertRisk(simulate(portfolio, history, 20_000, 7), json.get("model"));
     assertEquals(portfolio.currentValue(4), json.at("/positions/4/value").doubleValue());
     assertEquals(20_000, json.at("/settings/paths").intValue());
@@ -136,10 +139,12 @@ class MainTest {
       quoteCharacter = '`',
       textBlock =
           """
-          563 | 1 | Past price changes                      Not available: needs 563 daily changes, not 562
-          564 | 1 | Both assume
+          563 | 1 | Past price changes                        Not available: needs 563 daily changes, not 562
+          564 | 1 | All assume
+          613 | 1 | Past price changes at current volatility  Not available: needs 613 daily changes, not 612
+          614 | 1 | Past price changes at current volatility
           200 | 1 | the model's volatilities are uncertain by 5% or more
-          564 | 2 | Past price changes                      Not available: measured over 1 day only
+          564 | 2 | Past price changes                        Not available: measured over 1 day only
           """)
   void saysWhyPastPriceChangesAreNotMeasured(int dates, String days, String expected)
       throws Exception {

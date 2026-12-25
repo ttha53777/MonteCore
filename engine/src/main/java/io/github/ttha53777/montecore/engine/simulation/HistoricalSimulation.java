@@ -30,23 +30,48 @@ public final class HistoricalSimulation {
    */
   public static SimulationResult run(
       Portfolio portfolio, PriceHistory history, double periodsPerYear, double confidence) {
+    return run(portfolio, returns(history.select(portfolio.assets())), periodsPerYear, confidence);
+  }
+
+  /**
+   * Measures risk over one day, after scaling past price changes to each asset's current
+   * volatility. This is more accurate than {@link #run} when markets have become calmer or more
+   * turbulent than they were on average, and rises and falls with them.
+   *
+   * <p>The volatility of a day is estimated from the days before it, with weights that fall by 6% a
+   * day. The first 50 periods only start that estimate, and are not used as outcomes.
+   *
+   * <p>In other respects this is like {@link #run}.
+   *
+   * @param history daily prices for at least the portfolio's assets, matched by name
+   * @param periodsPerYear trading days in a year, for example 252
+   * @throws IllegalArgumentException as for {@link #run}, but 50 more periods are needed
+   */
+  public static SimulationResult runAtCurrentVolatility(
+      Portfolio portfolio, PriceHistory history, double periodsPerYear, double confidence) {
+    PriceHistory prices = history.select(portfolio.assets());
+    int periods = prices.dates().size() - 1;
+    if (periods <= VolatilityAdjustment.WARMUP) {
+      throw new IllegalArgumentException(
+          periods + " periods are too few to estimate current volatility");
+    }
+    return run(portfolio, VolatilityAdjustment.returns(prices), periodsPerYear, confidence);
+  }
+
+  private static SimulationResult run(
+      Portfolio portfolio, double[][] returns, double periodsPerYear, double confidence) {
     if (!(periodsPerYear > 0 && Double.isFinite(periodsPerYear))) {
       throw new IllegalArgumentException("Periods per year must be positive: " + periodsPerYear);
     }
     double periodYears = 1 / periodsPerYear;
     portfolio.requireNoExpiryBefore(periodYears);
-    PriceHistory prices = history.select(portfolio.assets());
-    int periods = prices.dates().size() - 1;
-    TailRanks ranks = TailRanks.of(periods, confidence);
-    WorstPaths worst =
-        WorstPaths.of(
-            outcomes(portfolio, prices, periodYears), portfolio.size(), 0, periods, ranks.lower());
+    TailRanks ranks = TailRanks.of(returns.length, confidence);
+    OutcomeSource outcomes =
+        (period, positionLosses) ->
+            portfolio.computeLosses(returns[(int) period], periodYears, 0, positionLosses);
+    WorstPaths worst = WorstPaths.of(outcomes, portfolio.size(), 0, returns.length, ranks.lower());
     return new SimulationResult(
-        portfolio.positionNames(),
-        confidence,
-        ranks,
-        worst,
-        () -> outcomes(portfolio, prices, periodYears));
+        portfolio.positionNames(), confidence, ranks, worst, () -> outcomes);
   }
 
   /**
@@ -57,16 +82,20 @@ public final class HistoricalSimulation {
     return TailRanks.minimumPaths(confidence);
   }
 
-  /** Returns a source that holds a buffer, so it must not be shared between threads. */
-  private static OutcomeSource outcomes(
-      Portfolio portfolio, PriceHistory prices, double periodYears) {
-    double[] returns = new double[portfolio.assets().size()];
-    return (period, positionLosses) -> {
-      int start = (int) period;
-      for (int asset = 0; asset < returns.length; asset++) {
-        returns[asset] = prices.price(start + 1, asset) / prices.price(start, asset) - 1;
+  /** Returns the fewest periods that are enough for {@link #runAtCurrentVolatility}. */
+  public static int minimumPeriodsAtCurrentVolatility(double confidence) {
+    long periods = (long) TailRanks.minimumPaths(confidence) + VolatilityAdjustment.WARMUP;
+    return (int) Math.min(periods, Integer.MAX_VALUE);
+  }
+
+  /** Returns price changes as fractions, by period and then asset. */
+  private static double[][] returns(PriceHistory prices) {
+    double[][] returns = new double[prices.dates().size() - 1][prices.assets().size()];
+    for (int period = 0; period < returns.length; period++) {
+      for (int asset = 0; asset < returns[period].length; asset++) {
+        returns[period][asset] = prices.price(period + 1, asset) / prices.price(period, asset) - 1;
       }
-      portfolio.computeLosses(returns, periodYears, 0, positionLosses);
-    };
+    }
+    return returns;
   }
 }

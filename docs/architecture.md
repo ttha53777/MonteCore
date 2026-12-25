@@ -170,16 +170,19 @@ overhead of distribution itself.
 
 ## Model limitations
 
-The simulation model is correlated geometric Brownian motion, chosen because it has closed-form results
-to test against, not because it describes markets well. It understates extreme losses and assumes that
-volatility and correlation are constant. Historical simulation is available for that reason, and
-heavier-tailed models are planned. Reports must state the model used and the sampling error of the
-estimate.
+The simulation model is correlated geometric Brownian motion, chosen because it has closed-form results to test
+against, not because it describes markets well. It understates extreme losses and assumes that volatility and
+correlation are constant. Historical simulation is available for that reason. Reports must state the model used and
+the sampling error of the estimate.
 
 Historical simulation applies past price changes to today's portfolio and assumes no distribution. It
 cannot produce a loss from a move worse than any in the history. It needs a long history: 99% confidence
 requires about 560 periods before a confidence interval can be given. That interval treats periods as
 independent, so it is too narrow when volatility comes in spells.
+
+It can also scale past changes to each asset's current volatility. In a [backtest](design/heavier-tails.md#evidence)
+this was much more reliable for the next day than the unscaled method or the simulation model. No method tested was
+reliable over 10 days.
 
 ### Fitted models are not shrunk
 
