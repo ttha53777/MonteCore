@@ -28,7 +28,8 @@ exactly the same result. Its API will change.
 | Running a job on several machines, with recovery from lost workers | Implemented |
 | Resuming after losing the coordinator, and scheduling several jobs | Planned |
 
-[Benchmarks](docs/benchmarks.md) can be reproduced with one command. The figures so far are provisional.
+[Benchmarks](docs/benchmarks.md) can be reproduced with one command. They include a baseline from a quiet x86-64
+machine. The ARM64 figures are provisional.
 
 ## Build
 
@@ -216,8 +217,10 @@ medians, in seconds.
 - **Every result was bit-identical** to the one from a single machine.
 - **Losing a worker cost time, not accuracy.** With one of the four workers killed early in the long job, it took 108.9
   seconds and gave the same result.
-- **Small jobs are faster on one machine.** Distribution added about half a second to the short jobs, so it pays off for jobs that
-  take several seconds or more.
+- **Small jobs are faster on one machine.** Distribution added about half a second to the short jobs, so it pays off
+  for jobs that take several seconds or more.
+- **One larger machine does just as well.** A single machine with 8 cores ran the long job in 81.1 seconds, slightly
+  faster than four workers with 8 cores between them. Use a cluster when one machine is not enough.
 
 The cluster also uses a machine for the coordinator, which is not counted as a worker. Nothing larger than four
 two-core workers has been measured. See [how this was measured](docs/benchmarks.md#speedup-on-several-machines).

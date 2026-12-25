@@ -32,7 +32,8 @@ Exit criteria:
 
 **Nearly complete.** Concentration measures, contributions to expected shortfall, stress scenarios,
 historical simulation, model estimation, and options are implemented. Benchmarks have a
-[provisional baseline](benchmarks.md). What remains is a baseline from a quiet machine, including x86-64.
+[baseline from a quiet x86-64 machine](benchmarks.md#x86-64-baseline). What remains is one for ARM64, where the
+figures are provisional.
 
 Exit criteria:
 

@@ -10,7 +10,34 @@ To run some of them, pass JMH options: `./gradlew :benchmarks:jmh --args="BlockB
 Results go to `benchmarks/build/results/jmh`: `results.json` holds the measurements and
 `environment.txt` the CPU, JVM, and commit. Both are overwritten by the next run.
 
-## Provisional baseline
+## x86-64 baseline
+
+Measured on 25 December 2026 on an AWS `c7a.2xlarge` with nothing else running: 8 physical cores of an AMD EPYC 9R14,
+Amazon Linux 2023, and Corretto 21.0.13.1+2, with the engine as of commit `bf65624`. The ranges are JMH's 99.9%
+confidence intervals over 10 measurements in 2 JVMs, or 5 measurements for the worst-of options.
+
+| Assets | Paths per second, 1 thread |
+|---:|---:|
+| 1 | 13,342,000 ± 85,000 |
+| 10 | 2,972,000 ± 16,000 |
+| 50 | 521,000 ± 4,000 |
+| 100 | 213,000 ± 1,000 |
+| 500 | 18,800 ± 30 |
+
+| Threads | 1 million paths, 10 assets: paths per second | Speedup | 20,000 paths, 50 worst-of options: seconds | Speedup |
+|---:|---:|---:|---:|---:|
+| 1 | 2,824,000 ± 2,000 | 1 | 12.92 ± 0.06 | 1 |
+| 2 | 5,508,000 ± 9,000 | 1.95 | not measured | |
+| 4 | 10,485,000 ± 50,000 | 3.7 | 3.30 ± 0.15 | 3.9 |
+| 8 | 19,115,000 ± 35,000 | 6.8 | 1.65 ± 0.04 | 7.8 |
+
+| Function | `StrictMath` (ns) | `Math` (ns) |
+|---|---:|---:|
+| `log` | 5.46 | 5.81 |
+| `exp` | 3.26 | 4.04 |
+| `expm1` | 4.19 | 4.18 |
+
+## Provisional ARM64 baseline
 
 This baseline predates the [optimizations](#optimizations-since-the-baseline) below. These numbers are **provisional**. They come from a fanless laptop running on battery with other
 applications open. Use them to see what dominates the cost, not as a reference to compare against. The
@@ -121,6 +148,12 @@ deletes them at the end, and they also delete themselves after two hours.
 AWS_REGION=us-east-1 TYPE=c7a.large cluster/speedup.sh build/speedup
 ```
 
+### One larger machine instead
+
+The same long job took 81.1 seconds (81.1–81.2, 3 runs) on one `c7a.2xlarge`, which has 8 cores. Four workers with 8
+cores between them took 84.6, which is 4% longer. A cluster is therefore worth its extra machine and setup only when
+one machine with enough cores is not available.
+
 ## Findings
 
 - **Four workers ran the long job 3.9 times faster than one machine.** One worker was 2% slower than no cluster, which
@@ -131,8 +164,10 @@ AWS_REGION=us-east-1 TYPE=c7a.large cluster/speedup.sh build/speedup
   time until workers join: they look for the next job every 200 ms.
 - **On the expensive job the cost was too small to measure here.** The averages were 2% and 12% higher, which is
   within the noise.
-- **`StrictMath` showed no measurable penalty on this ARM64 machine.** x86-64 has different `Math`
-  implementations, so the question is still open there.
+- **`StrictMath` costs nothing on x86-64.** It was as fast as `Math` or faster for every function measured. It also
+  showed no measurable penalty on ARM64.
+- **Threads scale well on x86-64.** With 8 threads on 8 cores, the simple job was 6.8 times faster and the expensive one
+  7.8 times.
 - **Large portfolios are dominated by correlating the shocks**, whose cost grows with the square of the
   number of assets. In a rough test at 500 assets, it took about 90% of the time.
 - **Very small blocks were slow because of merging.** The aggregator copied its whole list of worst losses
