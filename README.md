@@ -21,7 +21,7 @@ machine. The library can also use several for expensive jobs. With four workers,
 | Multi-threaded Monte Carlo value at risk (VaR) and expected shortfall, with sampling error | Implemented |
 | Concentration, and each position's contribution to expected shortfall | Implemented |
 | Stress tests with user-defined price shocks | Implemented |
-| Historical simulation, and loading of prices from CSV files | Implemented |
+| Historical simulation, optionally at current volatility, and loading of prices from CSV files | Implemented |
 | Estimating volatility and correlation from prices | Implemented |
 | European options, in every risk measure above | Implemented |
 | Options on the worst performer of several assets, priced by simulation | Implemented |
@@ -67,8 +67,9 @@ Portfolio on 2025-10-01, from 1,500 daily price changes since 2020-01-01
 
 Loss over 1 day, at 99% confidence        Value at risk    Expected shortfall
   Past price changes                              6,104         9,448 ± 1,594
+  Past price changes at current volatility        5,828         7,714 ± 1,024
   Normal model fitted to the same prices          6,007            6,873 ± 12
-  Both assume that the future is like these prices. The model also understates extreme losses.
+  All assume that the future is like these prices. The model also understates extreme losses.
   Implied volatility is held constant, which understates the risk of sold options.
 
 Position               Value   Share of expected shortfall (model)
@@ -86,6 +87,12 @@ Scenario                                          Loss
 **Read this as:** on 1 day in 100 the loss should be more than about 6,000, and on those days it averages 6,900 to
 9,400. The bond is a quarter of the money and almost none of the risk. The sold put is worth little and carries 15% of
 it.
+
+**The three methods answer different questions.** The first treats every past day alike. The second scales past changes
+to how volatile each asset is now, so it rises in turbulent markets and falls in calm ones, as here. In
+[tests on a century of prices](docs/design/heavier-tails.md#evidence), it was the most reliable guide to the next day.
+Calm can end quickly, so do not rely on it alone. The third has the least random error, but the tests found that it
+understates large losses.
 
 ### Files
 
@@ -119,8 +126,9 @@ be, and may be worth more.
 Each worst-of option takes tens of seconds at the default settings. Fewer `--paths` or `--pricing-paths` are faster
 and less precise.
 
-Run `montecore --help` for the settings. At 99% confidence, past price changes are measured only if there are at least
-563, which is over two years. With `--json`, every figure is printed at full precision for other programs to use.
+Run `montecore --help` for the settings. At 99% confidence, past price changes are measured only if there are at
+least 563, which is over two years, and at current volatility if there are 613. With `--json`, every figure is
+printed at full precision for other programs to use.
 
 ## Use it from Java
 

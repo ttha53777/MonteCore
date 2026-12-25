@@ -52,17 +52,17 @@ final class TextReport {
             percent(analysis.arguments().confidence())),
         "Value at risk",
         "Expected shortfall");
-    if (analysis.historical().isPresent()) {
-      riskRow("Past price changes", analysis.historical().get().report());
-    } else {
-      out.format(
-          "  %-40s%s\n", "Past price changes", "Not available: " + analysis.historicalProblem());
-    }
+    historicalRow("Past price changes", analysis.historical());
+    historicalRow("Past price changes at current volatility", analysis.currentVolatility());
     riskRow("Normal model fitted to the same prices", analysis.model().report());
     out.format(
-        analysis.historical().isPresent()
-            ? "  Both assume that the future is like these prices. The model also understates extreme losses.\n"
+        analysis.historical().risk().isPresent()
+            ? "  All assume that the future is like these prices. The model also understates extreme losses.\n"
             : "  This assumes that the future is like these prices, and understates extreme losses.\n");
+    if (days > 1) {
+      out.format(
+          "  Tests on real prices suggest that losses over several days are understated further.\n");
+    }
     if (analysis.volatilityError() >= LARGE_VOLATILITY_ERROR) {
       out.format(
           "  With so few prices, the model's volatilities are uncertain by %s%% or more. ± does not include that.\n",
@@ -75,6 +75,14 @@ final class TextReport {
     if (analysis.hasOptions()) {
       out.format(
           "  Implied volatility is held constant, which understates the risk of sold options.\n");
+    }
+  }
+
+  private void historicalRow(String method, Analysis.Measurement measurement) {
+    if (measurement.risk().isPresent()) {
+      riskRow(method, measurement.risk().get().report());
+    } else {
+      out.format("  %-40s  %s\n", method, "Not available: " + measurement.problem());
     }
   }
 

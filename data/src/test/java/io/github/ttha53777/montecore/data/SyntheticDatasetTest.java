@@ -44,6 +44,32 @@ class SyntheticDatasetTest {
   }
 
   /**
+   * The expected values come from {@code src/test/reference/current_volatility_result.py}, which
+   * weights past days directly instead of updating an estimate.
+   */
+  @Test
+  void resultAtCurrentVolatilityMatchesTheReference() throws IOException, InterruptedException {
+    Portfolio portfolio =
+        new Portfolio(
+            List.of(
+                new LinearPosition("BOND", 40_000),
+                new LinearPosition("TECH_A", 25_000),
+                new LinearPosition("TECH_C", -10_000)));
+
+    SimulationResult result =
+        HistoricalSimulation.runAtCurrentVolatility(portfolio, readDataset(), 252, 0.99);
+
+    assertEquals(927.7130101951935, result.risk().valueAtRisk(), 1e-8);
+    assertEquals(822.6901818871302, result.risk().valueAtRiskLower(), 1e-8);
+    assertEquals(1141.2936367789443, result.risk().valueAtRiskUpper(), 1e-8);
+    assertEquals(1172.5764506568567, result.risk().expectedShortfall(), 1e-8);
+    double[] contributions = {298.4608457594108, 1233.4479109324811, -359.33230603503523};
+    for (int i = 0; i < contributions.length; i++) {
+      assertEquals(contributions[i], result.contributions(1).get(i).expectedShortfall(), 1e-8);
+    }
+  }
+
+  /**
    * The expected values come from {@code src/test/reference/estimated_model.py}, which computes
    * them separately at 40 digits.
    */

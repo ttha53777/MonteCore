@@ -1,6 +1,6 @@
 # Design: more realistic extreme losses
 
-**Status: proposed.** Nothing here is implemented.
+**Status: approved.** The first of the two [pull requests](#pull-requests) is implemented.
 
 ## The problem
 
@@ -70,23 +70,24 @@ One more row, from the same two files. These figures are for the example in the 
 ```text
 Loss over 1 day, at 99% confidence        Value at risk    Expected shortfall
   Past price changes                              6,104         9,448 ± 1,594
-  Past price changes at current volatility        5,828         7,714 ± ...
+  Past price changes at current volatility        5,828         7,714 ± 1,024
   Normal model fitted to the same prices          6,007            6,873 ± 12
 ```
 
-**The new row is lower here,** because the example's prices have recently been calm: the first asset's volatility is
-25% now, against 38% over the whole history. In a turbulent market it is higher. It answers "how much could I lose
-tomorrow?", while the first row answers "what if tomorrow were like any past day?". Both are worth seeing: a calm market
-can turn quickly, and the first day of a crisis can surprise any method.
+**The new row is lower here,** because the example's prices have recently been calm: the first asset's volatility
+is 25% now, against 38% over the whole history. In a turbulent market it is higher. It answers "how much could I
+lose tomorrow?", while the first row answers "what if tomorrow were like any past day?". Both are worth seeing: a
+calm market can turn quickly, and the first day of a crisis can surprise any method.
 
 ### In the engine
 
-- `HistoricalSimulation` gets a second way to run. Stress tests, options, and contributions work unchanged, because only
-  the returns differ.
+- `HistoricalSimulation` gets a second way to run. Stress tests, options, and contributions work unchanged, because
+  only the returns differ.
 - It is computed on one thread in fixed order, with `StrictMath`, so results stay bit-identical.
 - `SimulationJob`, the network protocol, and every existing result are unchanged.
 - It needs 50 more daily changes than today: 613 at 99% confidence.
-- An asset whose price never moved is left as it is, because its volatility is zero both then and now.
+- Volatility is taken to be at least a tenth of the asset's average. Otherwise the first move after a long pause,
+  as when a price is pegged or not updated, would be scaled up without limit. This was added while building it.
 
 ### Testing it
 
@@ -124,7 +125,9 @@ once the backtest exists to judge it.
 1. **The adjusted method** in `engine`, and its row in the report.
 2. **The backtest,** with published results.
 
-## Decisions to make
+## Decisions
+
+All three were approved as recommended.
 
 1. **Which remedy first?** *Recommended:* adjusting for current volatility. *Alternative:* the Student's t model as first
    planned, which the evidence does not support on its own.
