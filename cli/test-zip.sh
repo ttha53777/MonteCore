@@ -7,7 +7,15 @@ cd "$(dirname "$0")/.."
 temp=$(mktemp -d)
 trap 'rm -rf "$temp"' EXIT
 version=$(sed -n 's/^version = "\(.*\)"$/\1/p' cli/build.gradle.kts)
-unzip -q "cli/build/distributions/montecore-$version.zip" -d "$temp"
+zip=cli/build/distributions/montecore-$version.zip
+if [[ "${OS:-}" == Windows_NT ]]; then
+  command=bin/montecore.bat
+  powershell -NoProfile -Command \
+    "Expand-Archive -LiteralPath '$(cygpath -w "$zip")' -DestinationPath '$(cygpath -w "$temp")'"
+else
+  command=bin/montecore
+  unzip -q "$zip" -d "$temp"
+fi
 
 # Windows may print ± in another encoding, so only ASCII is compared.
 ascii() {
@@ -15,8 +23,6 @@ ascii() {
 }
 sed -n '/^Portfolio on/,/^```/p' README.md | sed '/^```/d' | ascii > "$temp/expected"
 
-command=bin/montecore
-[[ "${OS:-}" != Windows_NT ]] || command=bin/montecore.bat
 cd "$temp/montecore-$version"
 test -s LICENSE
 "$command" risk examples/portfolio.json --prices examples/prices.csv | ascii > "$temp/actual"
