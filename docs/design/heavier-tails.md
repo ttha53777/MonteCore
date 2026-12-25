@@ -41,7 +41,7 @@ The averages hide when methods fail. In 2008, about 2.5 days should have exceede
 - **Heavier tails alone are not enough.** They improve the size of the predicted loss, but still fail together in a
   crisis.
 - The settings were not tuned. With 613 or 1,500 days instead of 1,000, or a slower decay of 0.97, the proposed method
-  still gave 0.90% to 1.10% on every portfolio, and unadjusted price changes 1.23% to 1.37%.
+  still gave 0.90% to 1.10% on every portfolio, and unadjusted price changes 1.21% to 1.37%.
 
 **What this does not show.** The test used portfolios of shares only, in one country. The programs were throwaway ones,
 in Python, apart from the engine.
