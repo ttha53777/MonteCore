@@ -1,7 +1,6 @@
 # Architecture
 
-Jobs run on one machine or on several. The distributed parts are new, have only been tested on one machine, and
-may change as they are measured.
+Jobs run on one machine or on several. The distributed parts are new and may change as they are measured.
 
 ## The governing invariant
 

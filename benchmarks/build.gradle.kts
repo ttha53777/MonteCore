@@ -1,5 +1,6 @@
 plugins {
     id("montecore.java-conventions")
+    application
 }
 
 description = "JMH benchmarks. Development only; nothing depends on this module."
@@ -10,6 +11,10 @@ dependencies {
     implementation(project(":worker"))
     implementation(libs.jmh.core)
     annotationProcessor(libs.jmh.generator)
+}
+
+application {
+    mainClass = "io.github.ttha53777.montecore.benchmarks.BenchmarkMain"
 }
 
 // Example: ./gradlew :benchmarks:jmh --args="BlockBenchmark -p assets=50"

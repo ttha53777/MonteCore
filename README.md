@@ -11,8 +11,9 @@ whether it runs on one thread or many machines, on x86-64 or ARM64, with or with
 
 ## Status
 
-**Early development.** MonteCore is a Java library that estimates portfolio risk on one machine. It can also
-spread a job over several, but that is new and has only been tested on one. Its API will change.
+**Early development.** MonteCore is a Java library that estimates portfolio risk on one machine, or on several
+for expensive jobs. With four workers, a long job ran [3.9 times faster](#speedup) than on one machine, with
+exactly the same result. Its API will change.
 
 | Capability | State |
 |---|---|
@@ -24,7 +25,7 @@ spread a job over several, but that is new and has only been tested on one. Its 
 | Estimating volatility and correlation from prices | Implemented |
 | European options, in every risk measure above | Implemented |
 | Options on the worst performer of several assets, priced by simulation | Implemented |
-| Running a job on several machines, with recovery from lost workers | Tested on one machine only |
+| Running a job on several machines, with recovery from lost workers | Implemented |
 | Resuming after losing the coordinator, and scheduling several jobs | Planned |
 
 [Benchmarks](docs/benchmarks.md) can be reproduced with one command. The figures so far are provisional.
@@ -201,9 +202,25 @@ If a worker is lost, others repeat its work. Every machine must have the same ve
 **Use this only on a trusted private network.** There is no authentication or encryption, so anyone who can
 reach the address can read the portfolio and send false results.
 
-Most jobs do not need it. One million simple paths take well under a second on one machine, and a cluster would be
-slower: on one laptop, distribution [added about 0.4 seconds](docs/benchmarks.md#cost-of-distribution). No
-speedup has been measured on real machines yet.
+### Speedup
+
+Measured on separate AWS machines with two cores each, against one of the same machines using both cores. Times are
+medians, in seconds.
+
+| Job | 1 machine | 1 worker | 2 workers | 4 workers | Speedup with 4 |
+|---|---:|---:|---:|---:|---:|
+| 1 million paths, 50 worst-of options | 327.6 | 335.3 | 168.7 | 84.6 | **3.9×** |
+| 20,000 paths, 50 worst-of options | 6.56 | 7.20 | 3.85 | 2.14 | **3.1×** |
+| 1 million paths, no options | 0.19 | 0.61 | 0.50 | 0.36 | **0.5×** (slower) |
+
+- **Every result was bit-identical** to the one from a single machine.
+- **Losing a worker cost time, not accuracy.** With one of the four workers killed early in the long job, it took 108.9
+  seconds and gave the same result.
+- **Small jobs are faster on one machine.** Distribution added about half a second to the short jobs, so it pays off for jobs that
+  take several seconds or more.
+
+The cluster also uses a machine for the coordinator, which is not counted as a worker. Nothing larger than four
+two-core workers has been measured. See [how this was measured](docs/benchmarks.md#speedup-on-several-machines).
 
 ### Test a cluster with Docker
 

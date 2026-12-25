@@ -1,7 +1,7 @@
 # Design: distributed execution
 
-**Status: approved.** Everything here is implemented, but has only been tested on one machine. Speedup has not been
-measured.
+**Status: approved.** Everything here is implemented. [Speedup](../benchmarks.md#speedup-on-several-machines) has
+been measured on up to four workers.
 
 ## What this is for
 
@@ -158,7 +158,8 @@ Three pull requests, in this order:
   **cannot** show a speedup, because all its workers share the same processors. The cost is measured with worker
   processes instead of containers, because Docker on macOS runs in a virtual machine
   ([results](../benchmarks.md#cost-of-distribution)).
-- Speedup needs several real machines. Until it has been measured on them, no document may claim one.
+- Speedup needs several real machines ([results](../benchmarks.md#speedup-on-several-machines)). No document may claim
+  one that has not been measured on them.
 - Results will include a linear portfolio, where the cluster is expected to lose.
 
 ## Decisions

@@ -87,7 +87,45 @@ ranges are over 20 measurements in 2 JVMs. Times are in milliseconds.
 
 Messages cross the loopback interface, which is faster than a real network.
 
+## Speedup on several machines
+
+Five AWS `c7a.large` machines in one zone: a coordinator and up to four workers. Each has two physical cores of an AMD
+EPYC 9R14, Amazon Linux 2023, and Corretto 21.0.13.1+2. The comparison is one of the same machines using both cores
+and no network. Measured on 25 December 2026, with the engine as of commit `bf65624`.
+
+Times are in seconds: the median, with the range in brackets. The long job ran 3 times on each setup and the others
+15 times, over three rounds with new JVMs in each. Short jobs run first to warm up the JVMs. Times include waiting for
+workers to join.
+
+| Setup | 1 million paths, 50 worst-of options | 20,000 paths, 50 worst-of options | 1 million paths, 10 assets |
+|---|---:|---:|---:|
+| 1 machine | 327.6 (327.3–328.7) | 6.56 (6.53–6.60) | 0.19 (0.18–0.22) |
+| 1 worker | 335.3 (333.9–336.8) | 7.20 (7.11–7.32) | 0.61 (0.53–0.78) |
+| 2 workers | 168.7 (168.5–168.8) | 3.85 (3.78–3.91) | 0.50 (0.37–1.63) |
+| 4 workers | 84.6 (84.5–87.2) | 2.14 (2.04–3.22) | 0.36 (0.28–0.55) |
+| Speedup with 4 workers | 3.9 | 3.1 | 0.5 |
+
+In a further run of the long job in each round, one of the four worker processes was killed about 10 seconds after it
+began. It took 108.9 seconds (108.2–109.4). Every run of a job, on every setup, gave bit-identical risk and
+contributions.
+
+**Limits.** The coordinator had a machine to itself, so four workers used five machines. The largest cluster had 8
+worker cores, so this does not show how far the speedup continues. The worker's process was killed, not its machine or
+network.
+
+To repeat this, sign in with the AWS CLI and run the command below. **It rents machines and costs about a dollar.** It
+deletes them at the end, and they also delete themselves after two hours.
+
+```sh
+./gradlew installDist
+AWS_REGION=us-east-1 TYPE=c7a.large cluster/speedup.sh build/speedup
+```
+
 ## Findings
+
+- **Four workers ran the long job 3.9 times faster than one machine.** One worker was 2% slower than no cluster, which
+  is what distribution costs on a job of this length.
+- **A cluster made the simple job about twice as slow**, even with four workers.
 
 - **Distribution added about 0.4 seconds to a short job**, which made it about 4 times slower. This includes the
   time until workers join: they look for the next job every 200 ms.
