@@ -32,7 +32,8 @@ Exit criteria:
 
 **Nearly complete.** Concentration measures, contributions to expected shortfall, stress scenarios,
 historical simulation, model estimation, and options are implemented. Benchmarks have a
-[provisional baseline](benchmarks.md). What remains is a baseline from a quiet machine, including x86-64.
+[baseline from a quiet x86-64 machine](benchmarks.md#x86-64-baseline). What remains is one for ARM64, where the
+figures are provisional.
 
 Exit criteria:
 
@@ -41,9 +42,9 @@ Exit criteria:
 
 ## Phase 3: Distributed execution
 
-**Nearly complete.** Jobs run on workers over gRPC, and survive losing them. CI checks this on a Docker Compose
-cluster, and the [cost of distribution](benchmarks.md#cost-of-distribution) has been measured on one laptop. What
-remains is measuring speedup on several real machines. See the [design](design/distributed.md).
+**Implemented.** Jobs run on workers over gRPC, and survive losing them. CI checks this on a Docker Compose
+cluster. On real machines, four workers were [3.9 times faster](benchmarks.md#speedup-on-several-machines) than one
+machine on a long job, and slower on a simple one. See the [design](design/distributed.md).
 
 This phase needed a workload expensive enough to benefit. [Measurements](design/options.md#gate-result) show
 that one machine handles 50 worst-of options in seconds at ordinary precision, and in minutes at one million
