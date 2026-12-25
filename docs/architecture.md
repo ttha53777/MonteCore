@@ -70,7 +70,7 @@ Java 17 and later define basic `double` arithmetic exactly. Two hazards remain:
   21.0.13 on macOS, `Math.log` and `StrictMath.log` disagreed on 7% of 5 million random inputs on
   x86-64, and on none on ARM64. A mistake can therefore pass every test on an ARM64 machine, which is
   why CI runs on both. `StrictMath` showed no measurable
-  penalty in [benchmarks](benchmarks.md) on ARM64. It has not been measured on x86-64.
+  penalty in [benchmarks](benchmarks.md) on either architecture.
 - **Summation order.** Floating-point addition is not associative, so every sum needs a fixed order.
   Expected shortfall is summed from the worst loss down, after merging, so blocks can be merged in any
   order. A measure that sums over all paths would have to sum within each block and then combine
