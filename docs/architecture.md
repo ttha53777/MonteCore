@@ -26,6 +26,7 @@ The guarantee applies within one MonteCore version. A release may change results
 | `engine` | Models, simulation, risk measures. Pure functions of their inputs |
 | `data` | Reads local files into the engine's types |
 | `cli` | The `montecore` command: reads files, calls `engine`, and prints reports |
+| `backtest` | Compares estimates with the losses that followed. Development only |
 | `benchmarks` | JMH benchmarks. Development only |
 | `protocol` | Protobuf messages, and their conversion to and from the engine's types |
 | `coordinator` | Hands out blocks and merges their results |
@@ -180,7 +181,7 @@ cannot produce a loss from a move worse than any in the history. It needs a long
 requires about 560 periods before a confidence interval can be given. That interval treats periods as
 independent, so it is too narrow when volatility comes in spells.
 
-It can also scale past changes to each asset's current volatility. In a [backtest](design/heavier-tails.md#evidence)
+It can also scale past changes to each asset's current volatility. In a [backtest](backtest.md)
 this was much more reliable for the next day than the unscaled method or the simulation model. No method tested was
 reliable over 10 days.
 

@@ -47,9 +47,9 @@ Exit criteria:
 
 ## Realistic extreme losses
 
-**In progress.** Historical simulation can scale past price changes to current volatility. What remains is a backtest
-that others can run. See the [design](design/heavier-tails.md), which also explains why a heavier-tailed model comes
-later, if at all.
+**Implemented.** Historical simulation can scale past price changes to current volatility. In a [backtest](backtest.md)
+over 93 years, that was the most accurate method for the next day. No method is accurate over several days yet. The
+[design](design/heavier-tails.md) explains why a heavier-tailed model comes later, if at all.
 
 ## Phase 3: Distributed execution
 
