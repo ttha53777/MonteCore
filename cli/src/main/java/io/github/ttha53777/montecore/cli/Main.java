@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.PrintStream;
 import java.nio.charset.CharacterCodingException;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystemException;
 import java.util.List;
@@ -41,9 +42,11 @@ public final class Main {
 
   /** Exits with 0 if a report was printed, and 2 if the input has a mistake. */
   public static void main(String[] args) throws InterruptedException {
-    // Otherwise the encoding would depend on the system, and ± might not be printed.
-    PrintStream out = new PrintStream(System.out, false, StandardCharsets.UTF_8);
-    PrintStream err = new PrintStream(System.err, false, StandardCharsets.UTF_8);
+    // Windows consoles have their own encodings. Elsewhere Java may choose ASCII, which has no ±.
+    boolean windows = System.getProperty("os.name").startsWith("Windows");
+    Charset charset = windows ? System.out.charset() : StandardCharsets.UTF_8;
+    PrintStream out = new PrintStream(System.out, false, charset);
+    PrintStream err = new PrintStream(System.err, false, charset);
     int status = run(List.of(args), out, err);
     out.flush();
     err.flush();

@@ -47,13 +47,18 @@ cd MonteCore
 
 ## Measure a portfolio
 
-You need Java 21 or later and two files: your positions, and the past daily prices of their assets. This uses the
-examples in this repository, which contain no real market data.
+You need [Java 21](https://adoptium.net/) or later. Download the zip file from the
+[latest release](https://github.com/ttha53777/MonteCore/releases/latest) and unzip it. It runs on Linux, macOS, and
+Windows, and never connects to the internet.
+
+You also need two files: your positions, and the past daily prices of their assets. The download includes examples,
+which contain no real market data. From the unzipped folder:
 
 ```sh
-./gradlew :cli:installDist
-cli/build/install/montecore/bin/montecore risk examples/portfolio.json --prices datasets/synthetic-prices.csv
+bin/montecore risk examples/portfolio.json --prices examples/prices.csv
 ```
+
+On Windows, use `bin\montecore.bat` instead of `bin/montecore`.
 
 It takes about a second and prints:
 

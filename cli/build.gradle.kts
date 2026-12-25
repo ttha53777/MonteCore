@@ -4,7 +4,7 @@ plugins {
 }
 
 description = "Command-line tool that reports the risk of a portfolio."
-version = "0.1.0-SNAPSHOT"
+version = "0.1.0"
 
 dependencies {
     implementation(project(":data"))
@@ -23,6 +23,15 @@ application {
 
 distributions.main {
     distributionBaseName = "montecore"
+    contents {
+        val root = layout.settingsDirectory
+        from(root.file("LICENSE"))
+        // Enough to try it without cloning the repository.
+        into("examples") {
+            from(root.file("examples/portfolio.json"))
+            from(root.file("datasets/synthetic-prices.csv")) { rename { "prices.csv" } }
+        }
+    }
 }
 
 tasks.processResources {

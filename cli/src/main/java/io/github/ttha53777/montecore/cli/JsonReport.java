@@ -4,6 +4,7 @@ import io.github.ttha53777.montecore.engine.portfolio.PositionLoss;
 import io.github.ttha53777.montecore.engine.portfolio.StressResult;
 import io.github.ttha53777.montecore.engine.simulation.RiskContribution;
 import io.github.ttha53777.montecore.engine.simulation.RiskReport;
+import tools.jackson.core.json.JsonWriteFeature;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -11,7 +12,9 @@ import tools.jackson.databind.node.ObjectNode;
 /** Formats an analysis for programs to read, with every bit of every number. */
 final class JsonReport {
 
-  private static final JsonMapper MAPPER = new JsonMapper();
+  /** Writes only ASCII, so that the system's encoding does not matter. */
+  private static final JsonMapper MAPPER =
+      JsonMapper.builder().enable(JsonWriteFeature.ESCAPE_NON_ASCII).build();
 
   private JsonReport() {}
 

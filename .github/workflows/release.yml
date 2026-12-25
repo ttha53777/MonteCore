@@ -1,0 +1,35 @@
+# Drafts a release when a tag such as v0.1.0 is pushed. A person tries it and publishes it.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  draft:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Check that the tag matches the version
+        run: grep -qxF "version = \"${TAG#v}\"" cli/build.gradle.kts
+      - run: ./gradlew build
+      - run: cli/test-zip.sh
+      - name: Draft the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$TAG" "cli/build/distributions/montecore-${TAG#v}.zip"
+          --draft --verify-tag --title "MonteCore ${TAG#v}" --notes-file "docs/releases/${TAG#v}.md"
