@@ -42,8 +42,8 @@ Exit criteria:
 
 ## Command-line tool
 
-**Implemented, but not released.** The `montecore risk` command measures a portfolio from two files, without writing Java.
-What remains is a version to download. See the [design](design/command-line.md).
+**Implemented.** The `montecore risk` command measures a portfolio from two files, without writing Java. See the
+[design](design/command-line.md).
 
 ## Phase 3: Distributed execution
 

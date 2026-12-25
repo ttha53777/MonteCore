@@ -1,6 +1,6 @@
 # Design: command-line tool
 
-**Status: approved.** The first of the [two steps](#proposal) is implemented. The [README](../../README.md#measure-a-portfolio)
+**Status: approved.** Both [steps](#proposal) are implemented. The [README](../../README.md#measure-a-portfolio)
 describes the tool as it is.
 
 ## What this is for
