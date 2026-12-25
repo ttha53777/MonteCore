@@ -1,6 +1,6 @@
 # Benchmarks
 
-Run every benchmark with one command, which takes about 10 minutes:
+Run every benchmark with one command, which takes about 20 minutes:
 
 ```sh
 ./gradlew :benchmarks:jmh
@@ -72,8 +72,27 @@ the order of magnitude is meaningful.
 | 4 | 6.2 ± 9.2 |
 | 8 | 3.6 ± 4.5 |
 
+### Cost of distribution
+
+`ClusterBenchmark` runs the same jobs on threads and on worker processes that connect over gRPC. Everything runs
+on one machine with 4 simulation threads in total, so this shows only what distribution costs. **It says nothing
+about speedup.** It was measured after the changes below, with a browser running and the laptop on battery. The
+ranges are over 20 measurements in 2 JVMs. Times are in milliseconds.
+
+| Job | Threads | 1 worker with 4 threads | 4 workers with 1 thread |
+|---|---:|---:|---:|
+| 1 million paths, 10 assets, 100 blocks | 119 ± 1 | 529 ± 89 | 502 ± 50 |
+| The same in 1,000 blocks | 122 ± 3 | 468 ± 34 | 751 ± 174 |
+| 20,000 paths, 50 worst-of options, 200 blocks | 4,715 ± 630 | 4,826 ± 313 | 5,293 ± 455 |
+
+Messages cross the loopback interface, which is faster than a real network.
+
 ## Findings
 
+- **Distribution added about 0.4 seconds to a short job**, which made it about 4 times slower. This includes the
+  time until workers join: they look for the next job every 200 ms.
+- **On the expensive job the cost was too small to measure here.** The averages were 2% and 12% higher, which is
+  within the noise.
 - **`StrictMath` showed no measurable penalty on this ARM64 machine.** x86-64 has different `Math`
   implementations, so the question is still open there.
 - **Large portfolios are dominated by correlating the shocks**, whose cost grows with the square of the

@@ -32,4 +32,5 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: gradle
-      - run: ./gradlew build
+      - run: ./gradlew build installDist
+      - run: cluster/test.sh

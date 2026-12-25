@@ -1,0 +1,21 @@
+# A cluster on one machine, for testing. Its workers share processors, so it is slower than no cluster.
+name: montecore
+
+services:
+  coordinator:
+    build:
+      context: ..
+      dockerfile: cluster/Dockerfile
+      target: check
+    command: ["7070"]
+
+  # No port is published, because anyone who can reach the coordinator can send it false results.
+  worker:
+    build:
+      context: ..
+      dockerfile: cluster/Dockerfile
+      target: worker
+    command: ["coordinator", "7070", "2"]
+    depends_on: [coordinator]
+    deploy:
+      replicas: 3

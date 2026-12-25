@@ -1,7 +1,7 @@
 # Design: distributed execution
 
-**Status: approved.** The coordinator and worker are implemented, but have only been tested on one machine. The
-Docker Compose cluster and measurements are still to come.
+**Status: approved.** Everything here is implemented, but has only been tested on one machine. Speedup has not been
+measured.
 
 ## What this is for
 
@@ -155,7 +155,9 @@ Three pull requests, in this order:
 
 - The comparison is always with the best result of one machine using all its cores.
 - A Compose cluster on one laptop can show that results are identical and what distribution costs. It
-  **cannot** show a speedup, because all its workers share the same processors.
+  **cannot** show a speedup, because all its workers share the same processors. The cost is measured with worker
+  processes instead of containers, because Docker on macOS runs in a virtual machine
+  ([results](../benchmarks.md#cost-of-distribution)).
 - Speedup needs several real machines. Until it has been measured on them, no document may claim one.
 - Results will include a linear portfolio, where the cluster is expected to lose.
 
