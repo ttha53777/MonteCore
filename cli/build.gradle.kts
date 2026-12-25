@@ -4,7 +4,7 @@ plugins {
 }
 
 description = "Command-line tool that reports the risk of a portfolio."
-version = "0.1.0"
+version = "0.2.0-SNAPSHOT"
 
 dependencies {
     implementation(project(":data"))
