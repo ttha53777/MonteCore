@@ -25,6 +25,7 @@ The guarantee applies within one MonteCore version. A release may change results
 |---|---|
 | `engine` | Models, simulation, risk measures. Pure functions of their inputs |
 | `data` | Reads local files into the engine's types |
+| `cli` | The `montecore` command: reads files, calls `engine`, and prints reports |
 | `benchmarks` | JMH benchmarks. Development only |
 | `protocol` | Protobuf messages, and their conversion to and from the engine's types |
 | `coordinator` | Hands out blocks and merges their results |

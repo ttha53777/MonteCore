@@ -1,0 +1,26 @@
+{
+  "riskFreeRate": 0.03,
+  "positions": [
+    {"type": "holding", "asset": "TECH_A", "quantity": 200},
+    {"type": "holding", "asset": "TECH_B", "quantity": 190},
+    {"type": "holding", "asset": "TECH_C", "quantity": 75},
+    {"type": "holding", "asset": "BOND", "quantity": 400},
+    {
+      "type": "european-option",
+      "name": "TECH_A_PUT",
+      "asset": "TECH_A",
+      "option": "put",
+      "quantity": -300,
+      "strike": 145,
+      "expiry": "2025-12-19",
+      "impliedVolatility": 0.38
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "Tech -30%, volatility up 20 points",
+      "changes": {"TECH_A": -0.3, "TECH_B": -0.3, "TECH_C": -0.3},
+      "volatilityChange": 0.2
+    }
+  ]
+}

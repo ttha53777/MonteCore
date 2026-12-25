@@ -40,6 +40,11 @@ Exit criteria:
 - Each measure is tested against an independently calculated example.
 - Benchmarks are reproducible with one command, and results record the hardware and JVM.
 
+## Command-line tool
+
+**Implemented, but not released.** The `montecore risk` command measures a portfolio from two files, without writing Java.
+What remains is a version to download. See the [design](design/command-line.md).
+
 ## Phase 3: Distributed execution
 
 **Implemented.** Jobs run on workers over gRPC, and survive losing them. CI checks this on a Docker Compose
