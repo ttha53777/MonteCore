@@ -181,7 +181,7 @@ cannot produce a loss from a move worse than any in the history. It needs a long
 requires about 560 periods before a confidence interval can be given. That interval treats periods as
 independent, so it is too narrow when volatility comes in spells.
 
-It can also scale past changes to each asset's current volatility. In a [backtest](backtest.md)
+It can also scale past changes to each asset's current volatility, and to whether the next prices come after a weekend. In a [backtest](backtest.md)
 this was much more reliable for the next day than the unscaled method or the simulation model. No method tested was
 reliable over 10 days.
 
