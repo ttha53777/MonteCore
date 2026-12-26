@@ -25,6 +25,7 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -75,12 +76,60 @@ class MainTest {
             new Market(Map.of("TECH_A", a), 0.03));
     assertRisk(HistoricalSimulation.run(portfolio, history, 252, 0.99), json.get("historical"));
     assertRisk(
-        HistoricalSimulation.runAtCurrentVolatility(portfolio, history, 252, 0.99),
+        HistoricalSimulation.runAtCurrentVolatility(
+            portfolio, history, LocalDate.of(2025, 10, 2), 252, 0.99),
         json.get("historicalAtCurrentVolatility"));
     assertRisk(simulate(portfolio, history, 20_000, 7), json.get("model"));
     assertEquals(portfolio.currentValue(4), json.at("/positions/4/value").doubleValue());
     assertEquals(20_000, json.at("/settings/paths").intValue());
+    assertEquals("2025-10-02", json.at("/prices/nextDate").stringValue());
     assertEquals(37_347.721902388286, json.at("/scenarios/0/loss").doubleValue());
+  }
+
+  /** The last prices are from Friday, 26 September 2025. */
+  @Test
+  void allowsForAWeekend() throws Exception {
+    List<String> lines = Files.readAllLines(PRICES);
+    int friday = 0;
+    while (!lines.get(friday).startsWith("2025-09-26")) {
+      friday++;
+    }
+    Path prices = Files.write(directory.resolve("prices.csv"), lines.subList(0, friday + 1));
+    Path portfolio = write(holding("TECH_A", 100));
+
+    String text = risk(portfolio, prices, "--paths", "2000").out();
+    JsonNode json = json(risk(portfolio, prices, "--json", "--paths", "2000"));
+
+    assertTrue(text.contains("allows for the 3 days until the next prices, on 2025-09-29"), text);
+    PriceHistory history = PriceCsv.read(prices);
+    double price = history.price(history.dates().size() - 1, 0);
+    assertRisk(
+        HistoricalSimulation.runAtCurrentVolatility(
+            new Portfolio(List.of(new LinearPosition("TECH_A", 100 * price))),
+            history,
+            LocalDate.of(2025, 9, 29),
+            252,
+            0.99),
+        json.get("historicalAtCurrentVolatility"));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "MONDAY TUESDAY WEDNESDAY THURSDAY FRIDAY, 2024-03-01, 2024-03-04",
+    "MONDAY TUESDAY WEDNESDAY THURSDAY FRIDAY, 2024-02-29, 2024-03-01",
+    "SUNDAY MONDAY TUESDAY WEDNESDAY THURSDAY, 2024-02-29, 2024-03-03",
+    "MONDAY TUESDAY WEDNESDAY THURSDAY FRIDAY SATURDAY SUNDAY, 2024-03-01, 2024-03-02"
+  })
+  void nextPricesAreOnAUsualDay(String days, LocalDate last, LocalDate next) {
+    List<LocalDate> dates =
+        LocalDate.of(2024, 1, 4)
+            .datesUntil(last.plusDays(1))
+            // The market also opens on one Saturday.
+            .filter(date ->
+                days.contains(date.getDayOfWeek().name()) || date.equals(LocalDate.of(2024, 1, 20)))
+            .toList();
+
+    assertEquals(next, Analysis.nextDate(dates));
   }
 
   @Test

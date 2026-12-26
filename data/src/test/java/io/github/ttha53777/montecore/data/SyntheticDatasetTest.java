@@ -11,6 +11,7 @@ import io.github.ttha53777.montecore.engine.simulation.HistoricalSimulation;
 import io.github.ttha53777.montecore.engine.simulation.SimulationResult;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -49,6 +50,22 @@ class SyntheticDatasetTest {
    */
   @Test
   void resultAtCurrentVolatilityMatchesTheReference() throws IOException, InterruptedException {
+    assertCurrentVolatility(
+        LocalDate.of(2025, 10, 2),
+        new double[] {920.0519313081784, 800.1090765987946, 1065.3973677650442, 1102.7364071196491},
+        new double[] {224.2690606389273, 1192.805076109874, -314.3377296291522});
+    // Before a break, such as a weekend.
+    assertCurrentVolatility(
+        LocalDate.of(2025, 10, 6),
+        new double[] {
+          1095.3613433258997, 949.6516186811109, 1273.4605096575692, 1314.9850978443897
+        },
+        new double[] {260.96197427922414, 1443.9016822632248, -389.8785586980591});
+  }
+
+  private static void assertCurrentVolatility(
+      LocalDate nextDate, double[] risk, double[] contributions)
+      throws IOException, InterruptedException {
     Portfolio portfolio =
         new Portfolio(
             List.of(
@@ -57,13 +74,12 @@ class SyntheticDatasetTest {
                 new LinearPosition("TECH_C", -10_000)));
 
     SimulationResult result =
-        HistoricalSimulation.runAtCurrentVolatility(portfolio, readDataset(), 252, 0.99);
+        HistoricalSimulation.runAtCurrentVolatility(portfolio, readDataset(), nextDate, 252, 0.99);
 
-    assertEquals(927.7130101951935, result.risk().valueAtRisk(), 1e-8);
-    assertEquals(822.6901818871302, result.risk().valueAtRiskLower(), 1e-8);
-    assertEquals(1141.2936367789443, result.risk().valueAtRiskUpper(), 1e-8);
-    assertEquals(1172.5764506568567, result.risk().expectedShortfall(), 1e-8);
-    double[] contributions = {298.4608457594108, 1233.4479109324811, -359.33230603503523};
+    assertEquals(risk[0], result.risk().valueAtRisk(), 1e-8);
+    assertEquals(risk[1], result.risk().valueAtRiskLower(), 1e-8);
+    assertEquals(risk[2], result.risk().valueAtRiskUpper(), 1e-8);
+    assertEquals(risk[3], result.risk().expectedShortfall(), 1e-8);
     for (int i = 0; i < contributions.length; i++) {
       assertEquals(contributions[i], result.contributions(1).get(i).expectedShortfall(), 1e-8);
     }

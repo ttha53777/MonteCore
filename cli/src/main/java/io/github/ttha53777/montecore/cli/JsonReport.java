@@ -31,6 +31,7 @@ final class JsonReport {
     root.putObject("prices")
         .put("firstDate", analysis.firstDate().toString())
         .put("lastDate", analysis.lastDate().toString())
+        .put("nextDate", analysis.nextDate().toString())
         .put("changes", analysis.changes());
 
     ArrayNode positions = root.putArray("positions");

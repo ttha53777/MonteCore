@@ -21,17 +21,22 @@ import io.github.ttha53777.montecore.engine.simulation.SimulationResult;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 /**
  * Everything that a report contains.
  *
+ * @param nextDate when the next prices are expected
  * @param changes number of daily price changes
  * @param historical risk from past price changes
  * @param currentVolatility risk from past price changes, scaled to each asset's current volatility
@@ -41,6 +46,7 @@ record Analysis(
     Portfolio portfolio,
     LocalDate firstDate,
     LocalDate lastDate,
+    LocalDate nextDate,
     int changes,
     Measurement historical,
     Measurement currentVolatility,
@@ -102,6 +108,7 @@ record Analysis(
             changes,
             HistoricalSimulation.minimumPeriods(confidence),
             () -> HistoricalSimulation.run(portfolio, history, TRADING_DAYS_PER_YEAR, confidence));
+    LocalDate nextDate = nextDate(history.dates());
     Measurement currentVolatility =
         measure(
             arguments,
@@ -109,7 +116,7 @@ record Analysis(
             HistoricalSimulation.minimumPeriodsAtCurrentVolatility(confidence),
             () ->
                 HistoricalSimulation.runAtCurrentVolatility(
-                    portfolio, history, TRADING_DAYS_PER_YEAR, confidence));
+                    portfolio, history, nextDate, TRADING_DAYS_PER_YEAR, confidence));
     GbmModel model =
         GbmEstimator.estimate(history.select(portfolio.assets()), TRADING_DAYS_PER_YEAR);
     SimulationJob job =
@@ -120,11 +127,34 @@ record Analysis(
         portfolio,
         first,
         last,
+        nextDate,
         changes,
         historical,
         currentVolatility,
         Risk.of(LocalRunner.run(job, threads), threads),
         List.copyOf(scenarios));
+  }
+
+  /**
+   * Returns the first day after the last that is a usual one for prices, judging by the history.
+   * This skips weekends if the file does, but does not know about public holidays.
+   */
+  static LocalDate nextDate(List<LocalDate> dates) {
+    Map<DayOfWeek, Long> counts =
+        dates.stream()
+            .collect(Collectors.groupingBy(LocalDate::getDayOfWeek, Collectors.counting()));
+    // Some markets open on a few Saturdays, which does not make them usual.
+    double usual = Collections.max(counts.values()) / 2.0;
+    LocalDate next = dates.get(dates.size() - 1).plusDays(1);
+    while (counts.getOrDefault(next.getDayOfWeek(), 0L) < usual) {
+      next = next.plusDays(1);
+    }
+    return next;
+  }
+
+  /** Returns how many calendar days the next price change covers. */
+  long daysToNextDate() {
+    return ChronoUnit.DAYS.between(lastDate, nextDate);
   }
 
   private static void requireFile(Path file) throws InputException {
