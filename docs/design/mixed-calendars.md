@@ -1,7 +1,8 @@
 # Design: portfolios that mix shares and crypto
 
-**Status: proposed.** The first [pull request](#pull-requests) is ready, and the engine's own backtest
-[confirms the failure after breaks](../backtest.md#weekends-and-holidays). Nothing else is implemented.
+**Status: proposed.** The first two [pull requests](#pull-requests) are ready. The engine's own backtest
+[confirms the failure after breaks, and the correction](../backtest.md#weekends-and-holidays). Nothing else is
+implemented.
 
 ## The problem
 
@@ -88,7 +89,7 @@ This changes `VolatilityAdjustment`, and so only the row "Past price changes at 
    a break by `k`. Otherwise the method is unchanged.
 
 The estimate then depends on whether the **next** change is a break, so the engine must be told the next date. The
-command-line tool takes the next weekday, or the next day if the file has weekend prices. It does not know about public
+command-line tool takes the next day of the week that is usual in the file. It does not know about public
 holidays, so the estimate before one is still too low, as it is today.
 
 - **Results change for existing users,** including the example in the README. On a Friday the figure is usually higher,

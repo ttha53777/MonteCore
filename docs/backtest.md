@@ -13,9 +13,9 @@ shortfall should give **1.00** on average. More than that means losses were wors
 | Past price changes | All 10 industries | 24,360 | 1.36% | 1.04 | 27 | 27 (2008) |
 | Past price changes | Long 5, short 5 | 24,360 | 1.30% | 1.03 | 21 | 21 (2008) |
 | Past price changes | Technology only | 24,360 | 1.30% | 1.03 | 28 | 28 (2008) |
-| Past price changes at current volatility | All 10 industries | 24,360 | 1.01% | 1.02 | 3 | 8 (2007) |
-| Past price changes at current volatility | Long 5, short 5 | 24,360 | 0.91% | 1.00 | 2 | 10 (1941) |
-| Past price changes at current volatility | Technology only | 24,360 | 1.07% | 1.02 | 5 | 7 (2024) |
+| Past price changes at current volatility | All 10 industries | 24,360 | 0.97% | 1.04 | 4 | 8 (1937) |
+| Past price changes at current volatility | Long 5, short 5 | 24,360 | 0.95% | 0.99 | 2 | 10 (1993) |
+| Past price changes at current volatility | Technology only | 24,360 | 1.10% | 1.02 | 5 | 7 (1940) |
 | Normal model | All 10 industries | 24,360 | 1.85% | 1.32 | 33 | 33 (2008) |
 | Normal model | Long 5, short 5 | 24,360 | 1.68% | 1.17 | 21 | 21 (2008) |
 | Normal model | Technology only | 24,360 | 1.72% | 1.24 | 30 | 30 (2008) |
@@ -30,28 +30,38 @@ shortfall should give **1.00** on average. More than that means losses were wors
 
 ### Weekends and holidays
 
-**Every method estimates too little before markets close for more than a day.** The next price change then covers several
-days, but each method expects it to be like any other. This splits the one-day estimates above by whether the next price
-was one day later, or came after a break. It shows how often the loss exceeded value at risk, which should be 1.00%:
+When markets close for more than a day, the next price change covers several days and is usually larger. Only the method
+at current volatility allows for that. This splits the one-day estimates above by whether the next price was one day
+later, or came after a break. It shows how often the loss exceeded value at risk, which should be 1.00%:
 
 | Method | Portfolio | Price one day later | Price after a break |
 |---|---|---:|---:|
 | Past price changes | All 10 industries | 1.10% of 19,103 | 2.32% of 5,257 |
 | Past price changes | Long 5, short 5 | 1.28% of 19,103 | 1.35% of 5,257 |
 | Past price changes | Technology only | 1.03% of 19,103 | 2.28% of 5,257 |
-| Past price changes at current volatility | All 10 industries | 0.76% of 19,103 | 1.92% of 5,257 |
-| Past price changes at current volatility | Long 5, short 5 | 0.88% of 19,103 | 1.03% of 5,257 |
-| Past price changes at current volatility | Technology only | 0.89% of 19,103 | 1.73% of 5,257 |
+| Past price changes at current volatility | All 10 industries | 0.89% of 19,103 | 1.26% of 5,257 |
+| Past price changes at current volatility | Long 5, short 5 | 1.02% of 19,103 | 0.70% of 5,257 |
+| Past price changes at current volatility | Technology only | 1.04% of 19,103 | 1.35% of 5,257 |
 | Normal model | All 10 industries | 1.53% of 19,103 | 2.99% of 5,257 |
 | Normal model | Long 5, short 5 | 1.66% of 19,103 | 1.75% of 5,257 |
 | Normal model | Technology only | 1.41% of 19,103 | 2.87% of 5,257 |
 
-- **The overall rate hides this.** Past price changes at current volatility were exceeded on 1.01% of days for all 10
-  industries, but only because estimates that were too low before breaks were offset by others that were too high.
-- **The long-short portfolio was hardly affected,** because its two sides largely offset each other.
-- The standard error is about 0.14 percentage points after a break, and 0.07 otherwise, if days are independent.
+- **The other two methods estimate too little before a break.** For two of the three portfolios,
+  losses then exceeded value at risk about twice as often as after a single day. Treat estimates on a Friday as too low.
+- **The method at current volatility did the same until it was [corrected](design/mixed-calendars.md).** Its overall rates
+  looked right only because estimates that were too low before breaks were offset by others that were too high:
 
-A [correction](design/mixed-calendars.md) is proposed. Until then, treat an estimate made on a Friday as too low.
+| Portfolio | One day later, before | One day later, now | After a break, before | After a break, now |
+|---|---:|---:|---:|---:|
+| All 10 industries | 0.76% | 0.89% | 1.92% | 1.26% |
+| Long 5, short 5 | 0.88% | 1.02% | 1.03% | 0.70% |
+| Technology only | 0.89% | 1.04% | 1.73% | 1.35% |
+
+- **The correction is not perfect.** It is still exceeded slightly too often after breaks for the first and last
+  portfolios, and overcorrects the second, whose two sides already offset each other.
+- The standard error is about 0.14 percentage points after a break, and 0.07 otherwise, if days are independent.
+- These estimates know when the next price came. The command-line tool expects weekends but not public holidays, so its
+  estimate before a holiday is still too low.
 
 ## How it works
 

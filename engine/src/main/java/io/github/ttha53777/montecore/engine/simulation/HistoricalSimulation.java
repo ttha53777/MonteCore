@@ -2,6 +2,7 @@ package io.github.ttha53777.montecore.engine.simulation;
 
 import io.github.ttha53777.montecore.engine.market.PriceHistory;
 import io.github.ttha53777.montecore.engine.portfolio.Portfolio;
+import java.time.LocalDate;
 
 /**
  * Measures risk by applying past price changes to today's portfolio.
@@ -41,21 +42,36 @@ public final class HistoricalSimulation {
    * <p>The volatility of a day is estimated from the days before it, with weights that fall by 6% a
    * day. The first 50 periods only start that estimate, and are not used as outcomes.
    *
+   * <p>If the next date is more than a day after the last price, as before a weekend, the day is
+   * expected to be as much more volatile as past changes after such breaks were.
+   *
    * <p>In other respects this is like {@link #run}.
    *
    * @param history daily prices for at least the portfolio's assets, matched by name
+   * @param nextDate when the next prices are due, which is the end of the day being measured
    * @param periodsPerYear trading days in a year, for example 252
-   * @throws IllegalArgumentException as for {@link #run}, but 50 more periods are needed
+   * @throws IllegalArgumentException as for {@link #run}, but 50 more periods are needed; or if the
+   *     next date is not after the last in the history
    */
   public static SimulationResult runAtCurrentVolatility(
-      Portfolio portfolio, PriceHistory history, double periodsPerYear, double confidence) {
+      Portfolio portfolio,
+      PriceHistory history,
+      LocalDate nextDate,
+      double periodsPerYear,
+      double confidence) {
     PriceHistory prices = history.select(portfolio.assets());
     int periods = prices.dates().size() - 1;
+    LocalDate last = prices.dates().get(periods);
+    if (!nextDate.isAfter(last)) {
+      throw new IllegalArgumentException(
+          "The next date must be after the last price, " + last + ": " + nextDate);
+    }
     if (periods <= VolatilityAdjustment.WARMUP) {
       throw new IllegalArgumentException(
           periods + " periods are too few to estimate current volatility");
     }
-    return run(portfolio, VolatilityAdjustment.returns(prices), periodsPerYear, confidence);
+    return run(
+        portfolio, VolatilityAdjustment.returns(prices, nextDate), periodsPerYear, confidence);
   }
 
   private static SimulationResult run(

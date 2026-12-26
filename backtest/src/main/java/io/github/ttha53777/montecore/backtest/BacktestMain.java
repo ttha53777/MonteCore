@@ -51,12 +51,15 @@ public final class BacktestMain {
       this.days = days;
     }
 
-    RiskReport estimate(Portfolio portfolio, PriceHistory past) throws InterruptedException {
+    /** Uses past prices only, and the date of the next. */
+    RiskReport estimate(Portfolio portfolio, PriceHistory past, LocalDate nextDate)
+        throws InterruptedException {
       return switch (this) {
         case HISTORICAL ->
             HistoricalSimulation.run(portfolio, past, DAYS_PER_YEAR, CONFIDENCE).risk();
         case CURRENT_VOLATILITY ->
-            HistoricalSimulation.runAtCurrentVolatility(portfolio, past, DAYS_PER_YEAR, CONFIDENCE)
+            HistoricalSimulation.runAtCurrentVolatility(
+                    portfolio, past, nextDate, DAYS_PER_YEAR, CONFIDENCE)
                 .risk();
         case NORMAL, NORMAL_10_DAYS -> {
           var model = GbmEstimator.estimate(past.select(portfolio.assets()), DAYS_PER_YEAR);
@@ -148,7 +151,9 @@ public final class BacktestMain {
   private static Outcome outcome(
       Method method, Portfolio portfolio, PriceHistory history, int day) {
     try {
-      RiskReport estimate = method.estimate(portfolio, window(history, day - WINDOW, day));
+      RiskReport estimate =
+          method.estimate(
+              portfolio, window(history, day - WINDOW, day), history.dates().get(day + 1));
       int end = day + method.days;
       double[] returns =
           portfolio.assets().stream()
