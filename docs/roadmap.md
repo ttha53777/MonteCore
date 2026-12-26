@@ -51,6 +51,11 @@ Exit criteria:
 over 93 years, that was the most accurate method for the next day. No method is accurate over several days yet. The
 [design](design/heavier-tails.md) explains why a heavier-tailed model comes later, if at all.
 
+## Portfolios that mix shares and crypto
+
+**Proposed.** Correct the method for current volatility after weekends, test it on Bitcoin and Ether, and then replay real
+crashes. See the [design](design/mixed-calendars.md).
+
 ## Phase 3: Distributed execution
 
 **Implemented.** Jobs run on workers over gRPC, and survive losing them. CI checks this on a Docker Compose
