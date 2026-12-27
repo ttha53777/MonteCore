@@ -58,8 +58,9 @@ crashes. See the [design](design/mixed-calendars.md).
 
 ## Faster worst-of options
 
-**In progress.** Price these options only on the paths that could be among the worst. The engine can do this, but the
-command-line tool will use it only if a larger test finds no missed paths. See the [design](design/tail-screening.md).
+**In progress.** Price these options only on the paths that could be among the worst. The engine can do this,
+[17 times faster](benchmarks.md#pricing-only-the-paths-that-matter) on a long job, and a test on 500 portfolios found no
+missed paths. The command-line tool does not use it yet. See the [design](design/tail-screening.md).
 
 ## Phase 3: Distributed execution
 

@@ -1,7 +1,7 @@
 # Design: price only the paths that matter
 
-**Status: approved.** The first of three [pull requests](#pull-requests) is implemented. The command-line tool does not use
-it yet.
+**Status: approved.** The first two of three [pull requests](#pull-requests) are done, and the method
+[passed its test](#result-of-the-test). The command-line tool does not use it yet.
 
 ## The problem
 
@@ -161,6 +161,20 @@ The same figures, sooner, with one more line under the table:
 **The proposal is kept only if,** on 500 new random portfolios (numbers 5000 to 5499), none has a miss at the proposed margin, and on a quiet x86-64
 machine the long job is at least 5 times faster. If there is a miss, the cause is found first. Widening the margin until the
 test passes would prove nothing.
+
+### Result of the test
+
+**Both conditions are met.** This is the engine's own code, on the 500 portfolios that were set aside for it and on a quiet
+x86-64 machine.
+
+| Condition | Required | Result |
+|---|---:|---:|
+| Portfolios with a miss, of 500 | 0 | **0** |
+| Speedup of the long job | at least 5 | **17** ([measurements](../benchmarks.md#pricing-only-the-paths-that-matter)) |
+
+A median of 5.2% of paths were priced, 7.7% at the 90th percentile, and at most 48.3%. No misses in 500 suggests, at 95%
+confidence, that fewer than 0.6% of portfolios like these would have one. It is still not a proof, and says nothing about
+portfolios unlike these.
 
 ## What it does not solve
 
