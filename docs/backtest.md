@@ -28,6 +28,31 @@ shortfall should give **1.00** on average. More than that means losses were wors
 - **The normal model was exceeded nearly twice as often as it should be,** by losses 17% to 32% larger than it estimated.
 - **Over 10 days the normal model was no better.** The other two methods only look one day ahead.
 
+### Weekends and holidays
+
+**Every method estimates too little before markets close for more than a day.** The next price change then covers several
+days, but each method expects it to be like any other. This splits the one-day estimates above by whether the next price
+was one day later, or came after a break. It shows how often the loss exceeded value at risk, which should be 1.00%:
+
+| Method | Portfolio | Price one day later | Price after a break |
+|---|---|---:|---:|
+| Past price changes | All 10 industries | 1.10% of 19,103 | 2.32% of 5,257 |
+| Past price changes | Long 5, short 5 | 1.28% of 19,103 | 1.35% of 5,257 |
+| Past price changes | Technology only | 1.03% of 19,103 | 2.28% of 5,257 |
+| Past price changes at current volatility | All 10 industries | 0.76% of 19,103 | 1.92% of 5,257 |
+| Past price changes at current volatility | Long 5, short 5 | 0.88% of 19,103 | 1.03% of 5,257 |
+| Past price changes at current volatility | Technology only | 0.89% of 19,103 | 1.73% of 5,257 |
+| Normal model | All 10 industries | 1.53% of 19,103 | 2.99% of 5,257 |
+| Normal model | Long 5, short 5 | 1.66% of 19,103 | 1.75% of 5,257 |
+| Normal model | Technology only | 1.41% of 19,103 | 2.87% of 5,257 |
+
+- **The overall rate hides this.** Past price changes at current volatility were exceeded on 1.01% of days for all 10
+  industries, but only because estimates that were too low before breaks were offset by others that were too high.
+- **The long-short portfolio was hardly affected,** because its two sides largely offset each other.
+- The standard error is about 0.14 percentage points after a break, and 0.07 otherwise, if days are independent.
+
+A [correction](design/mixed-calendars.md) is proposed. Until then, treat an estimate made on a Friday as too low.
+
 ## How it works
 
 - **Data:** daily returns of 10 US industry portfolios, from 31 March 1933 to 30 October 2026, in the file that

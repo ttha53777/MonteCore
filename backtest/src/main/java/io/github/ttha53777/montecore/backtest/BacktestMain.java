@@ -11,11 +11,13 @@ import io.github.ttha53777.montecore.engine.simulation.SimulationJob;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 /**
@@ -67,8 +69,18 @@ public final class BacktestMain {
     }
   }
 
-  /** One estimate, and the loss that followed it. */
-  private record Outcome(LocalDate date, RiskReport estimate, double loss) {
+  /**
+   * One estimate, and the loss that followed it.
+   *
+   * @param made date of the last price that the estimate used
+   * @param date date of the price that decided the loss
+   */
+  private record Outcome(LocalDate made, LocalDate date, RiskReport estimate, double loss) {
+
+    /** Whether markets were closed in between, as at a weekend. For estimates over one day. */
+    boolean afterBreak() {
+      return ChronoUnit.DAYS.between(made, date) > 1;
+    }
 
     boolean exceeded() {
       return loss > estimate.valueAtRisk();
@@ -94,6 +106,7 @@ public final class BacktestMain {
         "| Method | Portfolio | Estimates | Loss exceeded value at risk"
             + " | Loss / expected shortfall on those days | In 2008 | Most in a year |");
     System.out.println("|---|---|---:|---:|---:|---:|---:|");
+    List<String> breaks = new ArrayList<>();
     for (Method method : Method.values()) {
       portfolios(history.assets())
           .forEach((name, portfolio) -> {
@@ -105,8 +118,15 @@ public final class BacktestMain {
                     .mapToObj(day -> outcome(method, portfolio, history, day))
                     .toList();
             print(method, name, outcomes);
+            if (method.days == 1) {
+              breaks.add(compareBreaks(method, name, outcomes));
+            }
           });
     }
+    System.out.println();
+    System.out.println("| Method | Portfolio | Price one day later | Price after a break |");
+    System.out.println("|---|---|---:|---:|");
+    breaks.forEach(System.out::println);
   }
 
   /** Each has 1,000 in long positions, except that the last also has 1,000 in short ones. */
@@ -138,6 +158,7 @@ public final class BacktestMain {
       double[] losses = new double[portfolio.size()];
       portfolio.computeLosses(returns, 0, 0, losses);
       return new Outcome(
+          history.dates().get(day),
           history.dates().get(end),
           estimate,
           IntStream.range(0, losses.length).mapToDouble(i -> losses[i]).sum());
@@ -179,5 +200,24 @@ public final class BacktestMain {
         byYear.getOrDefault(2008, 0),
         worst.getValue(),
         worst.getKey());
+  }
+
+  /** Returns a table row with how often losses exceeded value at risk, with and without a break. */
+  private static String compareBreaks(Method method, String portfolio, List<Outcome> outcomes) {
+    Map<Boolean, List<Outcome>> byBreak =
+        outcomes.stream().collect(Collectors.partitioningBy(Outcome::afterBreak));
+    return String.format(
+        Locale.ROOT,
+        "| %s | %s | %s | %s |",
+        method.title,
+        portfolio,
+        exceeded(byBreak.get(false)),
+        exceeded(byBreak.get(true)));
+  }
+
+  private static String exceeded(List<Outcome> outcomes) {
+    long exceeded = outcomes.stream().filter(Outcome::exceeded).count();
+    return String.format(
+        Locale.ROOT, "%.2f%% of %,d", 100.0 * exceeded / outcomes.size(), outcomes.size());
   }
 }
