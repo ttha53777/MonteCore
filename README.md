@@ -25,6 +25,7 @@ machine. The library can also use several for expensive jobs. With four workers,
 | Estimating volatility and correlation from prices | Implemented |
 | European options, in every risk measure above | Implemented |
 | Options on the worst performer of several assets, priced by simulation | Implemented |
+| Pricing those options only on the paths that matter, [17 times faster](docs/benchmarks.md#pricing-only-the-paths-that-matter) on a long job | Implemented |
 | Running a job on several machines, with recovery from lost workers | Implemented |
 | Resuming after losing the coordinator, and scheduling several jobs | Planned |
 
@@ -124,8 +125,10 @@ currency.
 **Options are valued as European,** which cannot be exercised early. Most listed stock options in the United States can
 be, and may be worth more.
 
-Each worst-of option takes tens of seconds at the default settings. Fewer `--paths` or `--pricing-paths` are faster
-and less precise.
+Worst-of options are the slowest to measure. To save time, they are priced only on simulated outcomes that could be among
+the worst, and the report says how many. This gave the same result as pricing every outcome in a
+[test on 500 portfolios](docs/design/tail-screening.md#result-of-the-test), but that is not a proof. To check a result, add
+`--price-every-path`, which can take 20 times as long. Fewer `--paths` or `--pricing-paths` are faster and less precise.
 
 Run `montecore --help` for the settings. At 99% confidence, past price changes are measured only if there are at
 least 563, which is over two years, and at current volatility if there are 613. With `--json`, every figure is
@@ -240,6 +243,10 @@ The option is worth about 4,151 to its buyer. Selling it raises expected shortfa
 15,300 ± 172. That standard error does not include the error of pricing by simulation. Running again with
 another pricing seed shows its size: with seed 2 the result is 15,287.
 
+`ScreenedRunner.run(job, threads)` is a faster replacement for `LocalRunner.run(job, threads)` when there are worst-of
+options. It prices them only on paths that could be among the worst, which almost always gives exactly the same result. See
+[what is guaranteed](docs/design/tail-screening.md#what-is-guaranteed).
+
 ### Historical simulation
 
 The same portfolio can be measured against past prices instead of a model:
@@ -307,6 +314,10 @@ medians, in seconds.
   for jobs that take several seconds or more.
 - **One larger machine does just as well.** A single machine with 8 cores ran the long job in 81.1 seconds, slightly
   faster than four workers with 8 cores between them. Use a cluster when one machine is not enough.
+
+**Try `ScreenedRunner` before a cluster.** The table prices every path. Pricing only
+[the paths that matter](docs/benchmarks.md#pricing-only-the-paths-that-matter) took the long job from 81.4 to 4.7 seconds on
+one machine with 8 cores. Workers do not do this yet.
 
 The cluster also uses a machine for the coordinator, which is not counted as a worker. Nothing larger than four
 two-core workers has been measured. See [how this was measured](docs/benchmarks.md#speedup-on-several-machines).

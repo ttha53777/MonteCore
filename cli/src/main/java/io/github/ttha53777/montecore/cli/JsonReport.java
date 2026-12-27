@@ -27,7 +27,8 @@ final class JsonReport {
         .put("days", arguments.days())
         .put("paths", arguments.paths())
         .put("pricingPaths", arguments.pricingPaths())
-        .put("seed", arguments.seed());
+        .put("seed", arguments.seed())
+        .put("priceEveryPath", arguments.priceEveryPath());
     root.putObject("prices")
         .put("firstDate", analysis.firstDate().toString())
         .put("lastDate", analysis.lastDate().toString())
@@ -44,7 +45,9 @@ final class JsonReport {
 
     addMeasurement(root.putObject("historical"), analysis.historical());
     addMeasurement(root.putObject("historicalAtCurrentVolatility"), analysis.currentVolatility());
-    addRisk(root.putObject("model"), analysis.model());
+    ObjectNode model = root.putObject("model");
+    model.put("pathsPriced", analysis.model().outcomesPriced());
+    addRisk(model, analysis.model());
 
     ArrayNode scenarios = root.putArray("scenarios");
     for (StressResult result : analysis.scenarios()) {

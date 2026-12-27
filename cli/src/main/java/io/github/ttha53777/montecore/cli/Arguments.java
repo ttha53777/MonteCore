@@ -12,6 +12,7 @@ import java.util.Set;
  * @param days trading days to look ahead
  * @param paths simulated outcomes
  * @param pricingPaths simulated paths for each price of an option that has no formula
+ * @param priceEveryPath whether to price such options even on paths that seem not to matter
  */
 record Arguments(
     Path portfolio,
@@ -21,6 +22,7 @@ record Arguments(
     long paths,
     int pricingPaths,
     long seed,
+    boolean priceEveryPath,
     boolean json) {
 
   private static final Set<String> OPTIONS =
@@ -30,11 +32,14 @@ record Arguments(
   static Arguments parse(List<String> arguments) throws InputException {
     Map<String, String> options = new HashMap<>();
     String portfolio = null;
+    boolean priceEveryPath = false;
     boolean json = false;
     for (int i = 0; i < arguments.size(); i++) {
       String argument = arguments.get(i);
       if (argument.equals("--json")) {
         json = true;
+      } else if (argument.equals("--price-every-path")) {
+        priceEveryPath = true;
       } else if (OPTIONS.contains(argument)) {
         if (i + 1 == arguments.size()) {
           throw new InputException(argument + " needs a value");
@@ -66,6 +71,7 @@ record Arguments(
         wholeNumber(options, "--paths", 1_000_000, 1, Long.MAX_VALUE),
         (int) wholeNumber(options, "--pricing-paths", 10_000, 1, Integer.MAX_VALUE),
         wholeNumber(options, "--seed", 1, Long.MIN_VALUE, Long.MAX_VALUE),
+        priceEveryPath,
         json);
   }
 

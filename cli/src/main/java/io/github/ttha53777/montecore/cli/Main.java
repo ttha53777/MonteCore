@@ -28,6 +28,8 @@ public final class Main {
         --days <number>          Trading days to look ahead (1)
         --paths <number>         Simulated outcomes (1000000)
         --pricing-paths <number> Simulated paths for each price of a worst-of option (10000)
+        --price-every-path       Do not skip worst-of options on paths that seem not to matter.
+                                 Much slower, and should give the same result
         --seed <number>          Selects the random numbers (1)
         --json                   Print every figure at full precision, for other programs
         --help, --version

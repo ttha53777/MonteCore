@@ -16,6 +16,7 @@ import io.github.ttha53777.montecore.engine.simulation.HistoricalSimulation;
 import io.github.ttha53777.montecore.engine.simulation.LocalRunner;
 import io.github.ttha53777.montecore.engine.simulation.RiskContribution;
 import io.github.ttha53777.montecore.engine.simulation.RiskReport;
+import io.github.ttha53777.montecore.engine.simulation.ScreenedRunner;
 import io.github.ttha53777.montecore.engine.simulation.SimulationJob;
 import io.github.ttha53777.montecore.engine.simulation.SimulationResult;
 import java.io.IOException;
@@ -61,11 +62,16 @@ record Analysis(
   /** Trading days are 1.4 calendar days apart on average, and weeks 7. */
   private static final double LONGEST_AVERAGE_GAP = 3;
 
-  /** What one method measured. Contributions are in the portfolio's order. */
-  record Risk(RiskReport report, List<RiskContribution> contributions) {
+  /**
+   * What one method measured.
+   *
+   * @param contributions in the portfolio's order
+   * @param outcomesPriced how many outcomes had their loss computed exactly
+   */
+  record Risk(RiskReport report, List<RiskContribution> contributions, long outcomesPriced) {
 
     private static Risk of(SimulationResult result, int threads) throws InterruptedException {
-      return new Risk(result.risk(), result.contributions(threads));
+      return new Risk(result.risk(), result.contributions(threads), result.outcomesPriced());
     }
   }
 
@@ -122,6 +128,10 @@ record Analysis(
     SimulationJob job =
         new SimulationJob(
             model, portfolio, horizon, confidence, arguments.seed(), arguments.paths(), BLOCK_SIZE);
+    SimulationResult simulated =
+        arguments.priceEveryPath()
+            ? LocalRunner.run(job, threads)
+            : ScreenedRunner.run(job, threads);
     return new Analysis(
         arguments,
         portfolio,
@@ -131,7 +141,7 @@ record Analysis(
         changes,
         historical,
         currentVolatility,
-        Risk.of(LocalRunner.run(job, threads), threads),
+        Risk.of(simulated, threads),
         List.copyOf(scenarios));
   }
 

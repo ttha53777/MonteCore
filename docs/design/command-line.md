@@ -105,6 +105,7 @@ One JSON file:
 | `--days <number>` | 1 | Trading days to look ahead, with 252 in a year |
 | `--paths <number>` | 1,000,000 | Simulated outcomes |
 | `--pricing-paths <number>` | 10,000 | Simulated paths for each price of a worst-of option |
+| `--price-every-path` | off | Added later: do not [skip](tail-screening.md) paths that seem not to matter |
 | `--seed <number>` | 1 | Selects the random numbers |
 | `--json` | off | Prints every figure at full precision, for other programs |
 
