@@ -183,6 +183,24 @@ minutes and cost about ten cents.
 AWS_REGION=us-east-1 CLUSTERS="" SCREENED=1 STUDY="5000 500" cluster/speedup.sh build/screening
 ```
 
+### The same jobs on a laptop
+
+Measured on 27 December 2026 on an Apple M1 with 8 GB of memory, macOS, and Temurin 21.0.13.1+2, at commit `4805191`, using
+8 threads. **Other applications were running**, so the times are rough. Every path was measured in one JVM and screening in two,
+one before and one after it. Times are in seconds: the median, with the range in brackets.
+
+| Job | Every path | Screened | Speedup |
+|---|---:|---:|---:|
+| 1 million paths, 50 worst-of options | 222.2 (1 run) | 12.7 and 15.4 (2 runs) | 14 to 17 |
+| 20,000 paths, 50 worst-of options | 4.32 (4.28–4.64, 5 runs) | 1.00 (0.98–1.12, 10 runs) | 4.3 |
+
+**The results had the same SHA-256 digest as on the x86-64 machine above**, for all three jobs. A further study of random
+portfolios 6000 to 6099 found no differences between the two methods in 100. A median of 5.2% of paths were priced, 9.8% at
+the 90th percentile, and at most 20.1%.
+
+To repeat this, run `SpeedupMain` with and without the argument `screened`, and
+`./gradlew :benchmarks:screeningStudy --args="6000 100"`.
+
 ## Findings
 
 - **Pricing fewer paths helped far more than adding machines.** It made the long job 17 times faster on one machine with 8

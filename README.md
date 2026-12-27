@@ -1,67 +1,49 @@
 # MonteCore
 
 [![CI](https://github.com/ttha53777/MonteCore/actions/workflows/ci.yml/badge.svg)](https://github.com/ttha53777/MonteCore/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/ttha53777/MonteCore)](https://github.com/ttha53777/MonteCore/releases/latest)
+[![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
-MonteCore is a distributed engine for computing investment portfolio risk. It is being built to
-find hidden asset concentration, measure exposure to market shocks, and estimate the range of
-possible outcomes with large Monte Carlo simulations.
+**How much could my investments lose on a bad day, and which one would be to blame?**
 
-Its central requirement is reproducibility: the same job must produce **bit-identical results**
-whether it runs on one thread or many machines, on x86-64 or ARM64, with or without worker failures.
+MonteCore answers that by simulating a million possible tomorrows. It is a command-line tool, a Java library, and a
+distributed engine that gives the same answer, down to the last bit, on a laptop or a cluster.
 
-## Status
-
-**Early development.** MonteCore is a command-line tool and a Java library that estimate portfolio risk on one
-machine. The library can also use several for expensive jobs. With four workers, a long job ran
-[3.9 times faster](#speedup) than on one machine, with exactly the same result. The API and file formats will change.
-
-| Capability | State |
+| | |
 |---|---|
-| Counter-based random number generator (Philox4x64-10), checked against published vectors | Implemented |
-| Multi-threaded Monte Carlo value at risk (VaR) and expected shortfall, with sampling error | Implemented |
-| Concentration, and each position's contribution to expected shortfall | Implemented |
-| Stress tests with user-defined price shocks | Implemented |
-| Historical simulation, optionally at current volatility, and loading of prices from CSV files | Implemented |
-| Estimating volatility and correlation from prices | Implemented |
-| European options, in every risk measure above | Implemented |
-| Options on the worst performer of several assets, priced by simulation | Implemented |
-| Pricing those options only on the paths that matter, [17 times faster](docs/benchmarks.md#pricing-only-the-paths-that-matter) on a long job | Implemented |
-| Running a job on several machines, with recovery from lost workers | Implemented |
-| Resuming after losing the coordinator, and scheduling several jobs | Planned |
+| **17× faster** | by finding the 1% of outcomes that matter and pricing only those that could be among them |
+| **Bit-identical** | on an Apple M1 laptop and an AMD EPYC server, with any number of threads, even when a worker is killed mid-job |
+| **93 years** | of US market data used to test its estimates, 2008 included |
+| **3.9× on 4 machines** | for a long job, compared with one of the same machines using all its cores |
 
-[Benchmarks](docs/benchmarks.md) can be reproduced with one command. They include a baseline from a quiet x86-64
-machine. The ARM64 figures are provisional.
+These are measurements, not targets. See [benchmarks](#benchmarks) and [accuracy](#does-it-get-the-risk-right).
 
-## Build
+## Why it is useful
 
-You need Git and JDK 17 or later to start Gradle. The build compiles and tests with Java 21, and
-downloads it if it is not installed.
+Spreading money evenly does not spread risk evenly. Suppose you hold three technology stocks and a bond fund, with the same
+amount in each. It looks like four separate investments, but the three stocks tend to fall together. In the example below,
+the bond is a quarter of the money and almost none of the risk.
 
-```sh
-git clone https://github.com/ttha53777/MonteCore.git
-cd MonteCore
-./gradlew build
-```
+MonteCore shows:
 
-`build` compiles with Error Prone, checks formatting, and runs the tests. To fix formatting, run
-`./gradlew spotlessApply`.
+- **How bad a bad day could be:** the loss to expect on the worst 1 day in 100.
+- **Where the risk comes from:** each investment's share of those losses, not just its share of the money.
+- **What a crash would do:** the loss if, say, technology fell 30% tomorrow.
+- **How sure it is:** the sampling error (±) of its average-loss estimates.
+
+It runs on your own computer and the command never connects to the internet, so your portfolio stays private.
 
 ## Measure a portfolio
 
-You need [Java 21](https://adoptium.net/) or later. Download the zip file from the
-[latest release](https://github.com/ttha53777/MonteCore/releases/latest) and unzip it. It runs on Linux, macOS, and
-Windows, and never connects to the internet.
-
-You also need two files: your positions, and the past daily prices of their assets. The download includes examples,
-which contain no real market data. From the unzipped folder:
+You need [Java 21](https://adoptium.net/) or later, on Linux, macOS, or Windows. Download the zip file from the
+[latest release](https://github.com/ttha53777/MonteCore/releases/latest), unzip it, and run this from its folder. The
+examples are included and contain no real market data.
 
 ```sh
 bin/montecore risk examples/portfolio.json --prices examples/prices.csv
 ```
 
-On Windows, use `bin\montecore.bat` instead of `bin/montecore`.
-
-It takes about a second and prints:
+On Windows, use `bin\montecore.bat` instead. It takes about a second and prints:
 
 ```text
 Portfolio on 2025-10-01, from 1,500 daily price changes since 2020-01-01
@@ -85,18 +67,15 @@ Scenario                                          Loss
   Tech -30%, volatility up 20 points            37,348
 ```
 
-**Read this as:** on 1 day in 100 the loss should be more than about 6,000, and on those days it averages 6,900 to
-9,400. The bond is a quarter of the money and almost none of the risk. The sold put is worth little and carries 15% of
-it.
+**In plain English:** this portfolio is worth about 120,700. On 1 day in 100 it should lose more than about 6,000, and on
+those days the loss averages 6,900 to 9,400. The last position, a sold option, has a small value but carries 15% of the risk.
 
-**The three methods answer different questions.** The first treats every past day alike. The second scales past changes
-to how volatile each asset is now, so it rises in turbulent markets and falls in calm ones, as here. In
-[tests on 93 years of prices](docs/backtest.md), it was the most reliable guide to the next day.
-It is also the only one that allows for weekends, so on a Friday the other two are usually too low. No method expects
-public holidays. Calm can end quickly, so do not rely on it alone. The third has the least random error, but the tests
-found that it understates large losses.
+*Value at risk* is the loss that a bad day should exceed only 1% of the time. *Expected shortfall* is the average loss on
+the days that do. The three rows are three methods, and
+[the second was the most reliable for the next day](#does-it-get-the-risk-right).
 
-### Files
+<details>
+<summary><b>Use your own portfolio: file formats and settings</b></summary>
 
 **Prices** are a CSV file with one row per trading day, oldest first. Adjust them for splits and dividends, because an
 unadjusted split looks like a crash. The last row is used as the current prices.
@@ -134,218 +113,159 @@ Run `montecore --help` for the settings. At 99% confidence, past price changes a
 least 563, which is over two years, and at current volatility if there are 613. With `--json`, every figure is
 printed at full precision for other programs to use.
 
-## Use it from Java
+</details>
 
-This portfolio holds four assets worth 25,000 each. The first three tend to fall together, and the
-fourth is a low-risk asset.
+## How it works
 
-```java
-List<String> assets = List.of("TECH_A", "TECH_B", "TECH_C", "BOND");
-GbmModel model =
-    new GbmModel(
-        assets,
-        new double[] {0.08, 0.08, 0.08, 0.03}, // expected annual growth
-        new double[] {0.35, 0.35, 0.35, 0.05}, // annual volatility
-        new double[][] { // correlation
-          {1, 0.8, 0.8, 0},
-          {0.8, 1, 0.8, 0},
-          {0.8, 0.8, 1, 0},
-          {0, 0, 0, 1}
-        });
-Portfolio portfolio =
-    new Portfolio(assets.stream().map(asset -> new LinearPosition(asset, 25_000)).toList());
-// 10 trading days, 99% confidence, seed 1, 1 million paths in blocks of 10,000
-SimulationJob job = new SimulationJob(model, portfolio, 10.0 / 252, 0.99, 1, 1_000_000, 10_000);
-
-SimulationResult result = LocalRunner.run(job, Runtime.getRuntime().availableProcessors());
-
-System.out.println(Concentration.of(portfolio));
-System.out.println(result.risk());
-result.contributions(4).forEach(System.out::println);
-
-StressScenario crash =
-    new StressScenario("Tech -30%", Map.of("TECH_A", -0.3, "TECH_B", -0.3, "TECH_C", -0.3));
-System.out.println(crash.applyTo(portfolio));
+```mermaid
+flowchart LR
+    A[Portfolio<br>and prices] --> B[Fit volatility<br>and correlation]
+    B --> C[Split 1 million paths<br>into fixed blocks]
+    C --> D[Threads on<br>one machine]
+    C --> E[Workers<br>over gRPC]
+    D --> F[Merge the<br>worst losses]
+    E --> F
+    F --> G[Risk, and each<br>position's share]
 ```
 
-The money is spread evenly, so the portfolio has the maximum of 4 effective assets. The risk is not:
-expected shortfall is about 11,855, and the first three assets contribute 99.9% of it. The fourth
-contributes about 11. In the stress scenario, the portfolio loses 22,500: 7,500 on each of the first
-three.
+The hard part is keeping results **bit-identical** while the work is split up, reordered, and repeated. That makes a risk
+figure auditable, and makes recovery simple: any lost work can be redone anywhere.
 
-VaR comes with a 95% confidence interval, and expected shortfall with its standard error. The model is
-correlated geometric Brownian motion, which understates extreme losses. See
-[model limitations](docs/architecture.md#model-limitations).
+| Problem | Solution |
+|---|---|
+| Random numbers usually depend on what was generated before, so splitting the work changes them | **Philox4x64-10**, a counter-based generator. Any machine can compute path 7,000,000 without computing the others |
+| `Math.log` gave different bits on x86-64 and ARM64 for some inputs | `StrictMath` throughout, with no measurable penalty, and CI on both architectures |
+| Averaging each worker's value at risk gives the wrong answer | Each block returns its worst losses, and an **exact global tail** is merged from them in any order |
+| Storing every position's loss on every path takes too much memory | Keep only the worst paths' numbers, then **replay** those paths to attribute the risk |
+| Some options need a simulation for every price, so a job means simulations inside simulations | A fast estimate picks out the paths that could matter, and [**only those are priced exactly**](docs/design/tail-screening.md) |
+| Timeouts for failed workers are hard to tune | There are none. Idle workers repeat unfinished blocks, and the first result counts |
 
-### Options
+The `engine` module does no I/O and has **no runtime dependencies**. [Architecture](docs/architecture.md) explains each
+decision, its alternatives, and its cost.
 
-An option's value does not move in proportion to its asset's price, so it is repriced on every path. This
-adds 500 sold puts on `TECH_A` to the same portfolio:
+**Built with** Java 21, gRPC, Protocol Buffers, Gradle, JMH, JUnit, Error Prone, Docker, and GitHub Actions.
 
-```java
-Market market = new Market(Map.of("TECH_A", 100.0), 0.03); // current prices, risk-free rate
-List<Position> positions = new ArrayList<>();
-assets.forEach(asset -> positions.add(new LinearPosition(asset, 25_000)));
-// strike 95, expiring in 3 months, implied volatility 38%
-positions.add(
-    new EuropeanOption("TECH_A_PUT", "TECH_A", OptionType.PUT, -500, 95, 0.25, 0.38));
-Portfolio withPuts = new Portfolio(positions, market);
+## Benchmarks
 
-SimulationResult withPutsResult =
-    LocalRunner.run(new SimulationJob(model, withPuts, 10.0 / 252, 0.99, 1, 1_000_000, 10_000), 4);
-System.out.println(withPutsResult.risk());
-withPutsResult.contributions(4).forEach(System.out::println);
+Measured on AWS machines with AMD EPYC 9R14 processors and nothing else running, unless stated otherwise.
+[Full results, ranges, and method](docs/benchmarks.md).
 
-// The same fall in prices, without and with a rise in implied volatility from 38% to 58%.
-Map<String, Double> fall = Map.of("TECH_A", -0.3, "TECH_B", -0.3, "TECH_C", -0.3);
-System.out.println(new StressScenario("Prices only", fall).applyTo(withPuts));
-System.out.println(new StressScenario("With volatility", fall, 0.2).applyTo(withPuts));
-```
+### Doing less work: 17× faster
 
-Expected shortfall rises from about 11,855 to 15,881, and the puts contribute 4,111 of it. In the stress
-scenarios the loss rises from 22,500 to 32,415, or 33,148 if volatility rises as well.
+The large job has 1 million paths and 50 options on the worst performer of several assets. Pricing each option takes 1,000
+more simulations, so the direct approach needs **50 billion** of them. MonteCore skips most of that.
 
-Simulations keep implied volatility constant, which **understates the risk of sold options**, because
-volatility usually rises when prices fall.
+| Job | Machine | Every path | Only paths that matter | Speedup |
+|---|---|---:|---:|---:|
+| 1 million paths, 50 options | EPYC, 8 cores | 81.4 s | **4.7 s** | **17×** |
+| | Apple M1 laptop | 222.2 s | **12.7 to 15.4 s** | **14 to 17×** |
+| 20,000 paths, 50 options | EPYC, 8 cores | 1.63 s | **0.40 s** | **4.1×** |
+| | Apple M1 laptop | 4.32 s | **1.00 s** | **4.3×** |
 
-### Worst-of options
+**Every run of a job gave the same SHA-256 hash**, on both processors and with both methods. The hash covers the risk
+figures and every position's contribution.
 
-A worst-of put pays according to whichever of its assets has fallen most. There is no general formula for its
-price, so each price is itself a simulation:
+Could a shortcut miss something? In tests on 600 random portfolios, it gave exactly the same result as pricing every path
+**600 times out of 600**. That is strong evidence but [not a proof](docs/design/tail-screening.md#what-is-guaranteed), so
+`--price-every-path` is there to check.
 
-```java
-WorstOfOption worstOf =
-    new WorstOfOption(
-        "WORST_OF_PUT",
-        OptionType.PUT,
-        -50_000, // notional, negative because it was sold
-        0.9, // pays if any asset ends below 90% of its reference price
-        0.5, // years to expiry
-        List.of(
-            new Underlying("TECH_A", 100, 0.38), // reference price, implied volatility
-            new Underlying("TECH_B", 40, 0.38),
-            new Underlying("TECH_C", 250, 0.38)),
-        new double[][] {{1, 0.8, 0.8}, {0.8, 1, 0.8}, {0.8, 0.8, 1}});
-List<Position> withWorstOf = new ArrayList<>();
-assets.forEach(asset -> withWorstOf.add(new LinearPosition(asset, 25_000)));
-withWorstOf.add(worstOf);
-Market prices = new Market(Map.of("TECH_A", 100.0, "TECH_B", 40.0, "TECH_C", 250.0), 0.03);
-// 10,000 simulated paths per price, seed 1
-Portfolio nested = new Portfolio(withWorstOf, prices, new PricingSettings(10_000, 1));
+### Using more cores
 
-SimulationResult nestedResult =
-    LocalRunner.run(new SimulationJob(model, nested, 10.0 / 252, 0.99, 1, 20_000, 100), 4);
-System.out.println(nested.currentValue(4));
-System.out.println(nestedResult.risk());
-```
+| Threads | 1 million paths, 10 assets | Speedup | 20,000 paths, 50 options | Speedup |
+|---:|---:|---:|---:|---:|
+| 1 | 2.8 million paths/s | 1× | 12.92 s | 1× |
+| 4 | 10.5 million paths/s | 3.7× | 3.30 s | 3.9× |
+| 8 | **19.1 million paths/s** | **6.8×** | **1.65 s** | **7.8×** |
 
-The option is worth about 4,151 to its buyer. Selling it raises expected shortfall from about 11,855 to
-15,300 ± 172. That standard error does not include the error of pricing by simulation. Running again with
-another pricing seed shows its size: with seed 2 the result is 15,287.
+### Using more machines
 
-`ScreenedRunner.run(job, threads)` is a faster replacement for `LocalRunner.run(job, threads)` when there are worst-of
-options. It prices them only on paths that could be among the worst, which almost always gives exactly the same result. See
-[what is guaranteed](docs/design/tail-screening.md#what-is-guaranteed).
-
-### Historical simulation
-
-The same portfolio can be measured against past prices instead of a model:
-
-```java
-PriceHistory history = PriceCsv.read(Path.of("datasets/synthetic-prices.csv"));
-SimulationResult historical = HistoricalSimulation.run(portfolio, history, 252, 0.99);
-
-System.out.println(historical.risk());
-
-GbmModel fitted = GbmEstimator.estimate(history.select(portfolio.assets()), 252);
-SimulationJob oneDay =
-    new SimulationJob(fitted, portfolio, 1.0 / 252, 0.99, 1, 1_000_000, 10_000);
-System.out.println(LocalRunner.run(oneDay, 4).risk());
-```
-
-Both results are for one day, because the file has daily prices. The ± values are standard errors.
-
-| 99% confidence | Value at risk | Expected shortfall |
-|---|---:|---:|
-| Historical simulation | 4,174 | 6,390 ± 1,033 |
-| Model fitted to the same prices | 4,177 | 4,759 ± 8 |
-
-The two agree on value at risk, but the model shows about 26% less loss in the tail beyond it. Its error
-of ± 8 covers sampling only, not the model being wrong. The included dataset is
-[synthetic](datasets/generate_synthetic_prices.py) and contains no real market data. The file format is
-described in [`PriceCsv`](data/src/main/java/io/github/ttha53777/montecore/data/PriceCsv.java).
-
-## Run on several machines
-
-Start a worker on each machine, with the address where your program will listen. Workers wait for it, and then
-serve one job after another.
-
-```sh
-./gradlew :worker:installDist
-worker/build/install/worker/bin/worker 10.0.0.5 7070
-```
-
-Your program then replaces `LocalRunner.run(job, threads)` with this, which gives exactly the same result:
-
-```java
-SimulationResult result = ClusterRunner.run(job, new InetSocketAddress("10.0.0.5", 7070));
-```
-
-If a worker is lost, others repeat its work. Every machine must have the same version of the source code.
-
-**Use this only on a trusted private network.** There is no authentication or encryption, so anyone who can
-reach the address can read the portfolio and send false results.
-
-### Speedup
-
-Measured on separate AWS machines with two cores each, against one of the same machines using both cores. Times are
-medians, in seconds.
+Each worker has two cores. The baseline is one of the same machines using both cores with no network, not a
+one-worker cluster, which would hide the cost of distribution. These jobs price every path.
 
 | Job | 1 machine | 1 worker | 2 workers | 4 workers | Speedup with 4 |
 |---|---:|---:|---:|---:|---:|
-| 1 million paths, 50 worst-of options | 327.6 | 335.3 | 168.7 | 84.6 | **3.9×** |
-| 20,000 paths, 50 worst-of options | 6.56 | 7.20 | 3.85 | 2.14 | **3.1×** |
-| 1 million paths, no options | 0.19 | 0.61 | 0.50 | 0.36 | **0.5×** (slower) |
+| 1 million paths, 50 options | 327.6 s | 335.3 s | 168.7 s | 84.6 s | **3.9×** |
+| 20,000 paths, 50 options | 6.56 s | 7.20 s | 3.85 s | 2.14 s | **3.1×** |
+| 1 million paths, no options | 0.19 s | 0.61 s | 0.50 s | 0.36 s | **0.5×** (slower) |
 
-- **Every result was bit-identical** to the one from a single machine.
-- **Losing a worker cost time, not accuracy.** With one of the four workers killed early in the long job, it took 108.9
-  seconds and gave the same result.
-- **Small jobs are faster on one machine.** Distribution added about half a second to the short jobs, so it pays off
-  for jobs that take several seconds or more.
-- **One larger machine does just as well.** A single machine with 8 cores ran the long job in 81.1 seconds, slightly
-  faster than four workers with 8 cores between them. Use a cluster when one machine is not enough.
+- **Killing a worker** early in the long job raised its time to 108.9 seconds and did not change a bit of the result.
+- **Clusters are not always the answer.** They slow down small jobs, and one 8-core machine matched four 2-core workers.
+  The better algorithm beat the extra hardware, so try it first. Workers do not use it yet.
 
-**Try `ScreenedRunner` before a cluster.** The table prices every path. Pricing only
-[the paths that matter](docs/benchmarks.md#pricing-only-the-paths-that-matter) took the long job from 81.4 to 4.7 seconds on
-one machine with 8 cores. Workers do not do this yet.
-
-The cluster also uses a machine for the coordinator, which is not counted as a worker. Nothing larger than four
-two-core workers has been measured. See [how this was measured](docs/benchmarks.md#speedup-on-several-machines).
-
-### Test a cluster with Docker
-
-This starts a coordinator and three workers in containers, kills a worker partway through a job, and checks that
-every result is still bit-identical. CI runs it on x86-64 and ARM64.
+### Reproduce them
 
 ```sh
-./gradlew installDist
-cluster/test.sh
+./gradlew :benchmarks:jmh                                # threads and components, about 20 minutes
+./gradlew :benchmarks:screeningStudy --args="6000 100"   # does skipping paths change the answer?
 ```
 
-## Design
+The [cluster benchmark](docs/benchmarks.md#speedup-on-several-machines) is one script that rents AWS machines, measures,
+and deletes them, for about a dollar.
 
-Financial computation and distributed execution are kept separate. The `engine` module is pure
-computation with no I/O and no runtime dependencies. The distributed modules call it, and it does
-not know they exist.
+## Does it get the risk right?
 
-- [Architecture](docs/architecture.md): invariants, design decisions, and their trade-offs
-- [Roadmap](docs/roadmap.md): phases and the criteria for finishing each one
-- [Contributing](CONTRIBUTING.md)
+A fast wrong answer is worthless, so each method was tested day by day on 93 years of US share prices, using only what was
+known the day before. At 99% confidence, losses should exceed the estimate on **1.00%** of days. For a portfolio of
+all 10 industries, over 24,360 days:
+
+| Method | Losses beyond the estimate (ideal: 1.00%) | Days in 2008 (ideal: 2 or 3) |
+|---|---:|---:|
+| **Past price changes at current volatility** | **0.97%** | **4** |
+| Past price changes | 1.36% | 27 |
+| Normal model | 1.85% | 33 |
+
+The normal bell-curve model, a common textbook choice, was exceeded nearly twice as often as it should be. That is why the
+report shows all three methods and says which ones to doubt. [Full backtest](docs/backtest.md).
+
+The code is held to the same standard: **316 automated tests** compare it with closed-form solutions, published test
+vectors, and independent implementations. CI runs them on x86-64 and ARM64, then kills a worker in a live Docker cluster
+and checks every bit of the result.
+
+## Limits
+
+- **The next day only.** No method tested was reliable over 10 days, and none expects public holidays.
+- **The normal model understates extreme losses.** Use it with the other methods, not alone.
+- **Sold options are riskier than shown,** because implied volatility is held constant and usually rises in a crash.
+- **Clusters need a trusted private network.** There is no authentication or encryption yet.
+- **It is early.** The Java API and file formats will change.
+
+## Use it as a library
+
+```java
+SimulationJob job =
+    new SimulationJob(model, portfolio, 1.0 / 252, 0.99, 1, 1_000_000, 10_000);
+
+SimulationResult result = ScreenedRunner.run(job, 8);                    // 8 threads, only paths that matter
+SimulationResult exact = LocalRunner.run(job, 8);                        // 8 threads, every path
+SimulationResult cluster = ClusterRunner.run(job, new InetSocketAddress("10.0.0.5", 7070)); // many machines
+```
+
+The [library guide](docs/library.md) has complete examples: portfolios, options, stress tests, historical simulation, and
+clusters.
+
+## Build from source
+
+You need Git and JDK 17 or later. Gradle downloads Java 21 if it is missing.
+
+```sh
+git clone https://github.com/ttha53777/MonteCore.git
+cd MonteCore
+./gradlew build                            # compile, check, and test
+./gradlew installDist && cluster/test.sh   # optional, needs Docker: kill a worker, check the result
+```
+
+## Learn more
+
+- [Architecture](docs/architecture.md): design decisions and their trade-offs
+- [Benchmarks](docs/benchmarks.md) and [backtest](docs/backtest.md): every measurement, including the unflattering ones
+- Design documents: [skipping paths](docs/design/tail-screening.md), [distribution](docs/design/distributed.md),
+  [options](docs/design/options.md)
+- [Roadmap](docs/roadmap.md) and [contributing](CONTRIBUTING.md)
 
 ## Disclaimer
 
-MonteCore is not investment advice. Risk estimates depend on model assumptions and input data, and
-actual losses can exceed them.
+MonteCore is not investment advice. Risk estimates depend on model assumptions and input data, and actual losses can exceed
+them.
 
 ## License
 
