@@ -1,7 +1,7 @@
 # Design: price only the paths that matter
 
-**Status: approved.** The first two of three [pull requests](#pull-requests) are done, and the method
-[passed its test](#result-of-the-test). The command-line tool does not use it yet.
+**Status: approved.** Everything here is implemented, and the method
+[passed its test](#result-of-the-test).
 
 ## The problem
 
@@ -139,10 +139,10 @@ Historical simulation has only a few thousand days, so it still prices all of th
 
 ### What users would see
 
-The same figures, sooner, with one more line under the table:
+The same figures, sooner, with one more line under the table if any paths were skipped:
 
 ```text
-  Worst-of options were priced exactly on 20,394 of 1,000,000 paths: those that could be among the worst.
+  Worst-of options were priced on 20,394 of 1,000,000 paths: those that could be among the worst.
 ```
 
 ## Testing it

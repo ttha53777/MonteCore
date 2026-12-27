@@ -77,6 +77,12 @@ final class TextReport {
       out.format(
           "  ± does not include the error of pricing worst-of options. Another --seed shows its size.\n");
     }
+    long priced = analysis.model().outcomesPriced();
+    if (priced < analysis.arguments().paths()) {
+      out.format(
+          "  Worst-of options were priced on %,d of %,d paths: those that could be among the worst.\n",
+          priced, analysis.arguments().paths());
+    }
     if (analysis.hasOptions()) {
       out.format(
           "  Implied volatility is held constant, which understates the risk of sold options.\n");

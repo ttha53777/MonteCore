@@ -28,6 +28,7 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -41,6 +42,18 @@ class MainTest {
   private static final Path ROOT = Path.of(System.getProperty("montecore.root"));
   private static final Path EXAMPLE = ROOT.resolve("examples/portfolio.json");
   private static final Path PRICES = ROOT.resolve("datasets/synthetic-prices.csv");
+
+  /** One sold option that is priced by simulation. */
+  private static final String WORST_OF =
+      """
+      {"riskFreeRate": 0.03, "positions": [{
+        "type": "worst-of-option", "name": "WORST", "option": "put", "notional": -50000,
+        "strike": 0.9, "expiry": "2026-10-01",
+        "underlyings": [
+          {"asset": "TECH_A", "referencePrice": 150, "impliedVolatility": 0.38},
+          {"asset": "TECH_B", "referencePrice": 160, "impliedVolatility": 0.44}],
+        "correlation": [[1, 0.8], [0.8, 1]]}]}
+      """;
 
   @TempDir private Path directory;
 
@@ -132,19 +145,43 @@ class MainTest {
     assertEquals(next, Analysis.nextDate(dates));
   }
 
+  /** Enough paths for some to be skipped, unlike in the test below. */
+  @Test
+  void skippingPathsDoesNotChangeTheReport() throws Exception {
+    Path portfolio = write(WORST_OF);
+    String[] arguments = {"--paths", "20000", "--pricing-paths", "50"};
+    String[] everyPath = {"--paths", "20000", "--pricing-paths", "50", "--price-every-path"};
+
+    String text = risk(portfolio, PRICES, arguments).out();
+    String everyPathText = risk(portfolio, PRICES, everyPath).out();
+    JsonNode json = json(risk(portfolio, PRICES, withJson(arguments)));
+    JsonNode everyPathJson = json(risk(portfolio, PRICES, withJson(everyPath)));
+
+    long priced = json.at("/model/pathsPriced").longValue();
+    assertTrue(priced < 10_000, "Priced " + priced);
+    assertEquals(20_000, everyPathJson.at("/model/pathsPriced").longValue());
+    assertTrue(everyPathJson.at("/settings/priceEveryPath").booleanValue());
+    String line =
+        String.format(
+            Locale.ROOT,
+            "  Worst-of options were priced on %,d of 20,000 paths: those that could be among the worst.\n",
+            priced);
+    assertTrue(text.contains(line), text);
+    assertEquals(everyPathText, text.replace(line, ""));
+    for (String figures : List.of("valueAtRiskLower", "expectedShortfall", "contributions")) {
+      assertEquals(everyPathJson.get("model").get(figures), json.get("model").get(figures));
+    }
+  }
+
+  private static String[] withJson(String... arguments) {
+    List<String> all = new ArrayList<>(List.of(arguments));
+    all.add("--json");
+    return all.toArray(String[]::new);
+  }
+
   @Test
   void valuesWorstOfOptions() throws Exception {
-    Path portfolio =
-        write(
-            """
-            {"riskFreeRate": 0.03, "positions": [{
-              "type": "worst-of-option", "name": "WORST", "option": "put", "notional": -50000,
-              "strike": 0.9, "expiry": "2026-10-01",
-              "underlyings": [
-                {"asset": "TECH_A", "referencePrice": 150, "impliedVolatility": 0.38},
-                {"asset": "TECH_B", "referencePrice": 160, "impliedVolatility": 0.44}],
-              "correlation": [[1, 0.8], [0.8, 1]]}]}
-            """);
+    Path portfolio = write(WORST_OF);
 
     JsonNode json =
         json(risk(portfolio, PRICES, "--json", "--paths", "2000", "--pricing-paths", "50"));
