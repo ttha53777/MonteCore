@@ -1,6 +1,7 @@
 package io.github.ttha53777.montecore.benchmarks;
 
 import io.github.ttha53777.montecore.engine.simulation.LocalRunner;
+import io.github.ttha53777.montecore.engine.simulation.ScreenedRunner;
 import io.github.ttha53777.montecore.engine.simulation.SimulationResult;
 import java.util.concurrent.TimeUnit;
 import org.openjdk.jmh.annotations.Benchmark;
@@ -32,5 +33,11 @@ public class WorstOfBenchmark {
   @Benchmark
   public SimulationResult run() throws InterruptedException {
     return LocalRunner.run(Jobs.worstOf(50, pricingPaths, 20_000, 100), threads);
+  }
+
+  /** The same job, pricing only the paths that could be among the worst. */
+  @Benchmark
+  public SimulationResult runScreened() throws InterruptedException {
+    return ScreenedRunner.run(Jobs.worstOf(50, pricingPaths, 20_000, 100), threads);
   }
 }

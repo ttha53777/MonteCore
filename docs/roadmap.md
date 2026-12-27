@@ -56,6 +56,11 @@ over 93 years, that was the most accurate method for the next day. No method is 
 **Proposed.** Correct the method for current volatility after weekends, test it on Bitcoin and Ether, and then replay real
 crashes. See the [design](design/mixed-calendars.md).
 
+## Faster worst-of options
+
+**In progress.** Price these options only on the paths that could be among the worst. The engine can do this, but the
+command-line tool will use it only if a larger test finds no missed paths. See the [design](design/tail-screening.md).
+
 ## Phase 3: Distributed execution
 
 **Implemented.** Jobs run on workers over gRPC, and survive losing them. CI checks this on a Docker Compose

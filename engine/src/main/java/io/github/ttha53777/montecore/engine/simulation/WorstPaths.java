@@ -37,18 +37,28 @@ final class WorstPaths {
     WorstPaths worst = new WorstPaths(limit);
     double[] positionLosses = new double[positions];
     for (long path = first; path < end; path++) {
-      source.positionLosses(path, positionLosses);
-      double loss = 0;
-      for (double positionLoss : positionLosses) {
-        loss += positionLoss;
-      }
-      if (!Double.isFinite(loss)) {
-        throw new ArithmeticException("Loss is not finite in outcome " + path);
-      }
-      worst.add(path, loss);
+      worst.add(path, loss(source, path, positionLosses));
     }
     worst.trim();
     return worst;
+  }
+
+  /**
+   * Returns the whole portfolio's loss in one outcome.
+   *
+   * @param positionLosses a buffer with an entry for each position
+   * @throws ArithmeticException if the loss is not finite
+   */
+  static double loss(OutcomeSource source, long outcome, double[] positionLosses) {
+    source.positionLosses(outcome, positionLosses);
+    double loss = 0;
+    for (double positionLoss : positionLosses) {
+      loss += positionLoss;
+    }
+    if (!Double.isFinite(loss)) {
+      throw new ArithmeticException("Loss is not finite in outcome " + outcome);
+    }
+    return loss;
   }
 
   void add(long path, double loss) {

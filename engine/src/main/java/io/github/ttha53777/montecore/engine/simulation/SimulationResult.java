@@ -14,6 +14,7 @@ public final class SimulationResult {
   private final TailRanks ranks;
   private final WorstPaths worstPaths;
   private final Supplier<OutcomeSource> source;
+  private final long outcomesPriced;
   private final double[] ascendingLosses;
   private final RiskReport risk;
 
@@ -21,18 +22,21 @@ public final class SimulationResult {
    * Creates a result.
    *
    * @param source creates a source that can compute the worst outcomes again
+   * @param outcomesPriced number of outcomes whose loss was computed exactly
    */
   SimulationResult(
       List<String> positions,
       double confidence,
       TailRanks ranks,
       WorstPaths worstPaths,
-      Supplier<OutcomeSource> source) {
+      Supplier<OutcomeSource> source,
+      long outcomesPriced) {
     this.positions = positions;
     this.confidence = confidence;
     this.ranks = ranks;
     this.worstPaths = worstPaths;
     this.source = source;
+    this.outcomesPriced = outcomesPriced;
     this.ascendingLosses = worstPaths.sortedLosses();
     this.risk = computeRisk();
   }
@@ -40,6 +44,14 @@ public final class SimulationResult {
   /** Returns the risk of the whole portfolio. */
   public RiskReport risk() {
     return risk;
+  }
+
+  /**
+   * Returns how many outcomes had their loss computed exactly. This is all of them, unless {@link
+   * ScreenedRunner} found that some could be skipped.
+   */
+  public long outcomesPriced() {
+    return outcomesPriced;
   }
 
   private RiskReport computeRisk() {

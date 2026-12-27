@@ -49,6 +49,7 @@ public final class RiskAggregator {
         job.confidence(),
         job.tailRanks(),
         worstPaths,
-        () -> new PathSimulator(job));
+        () -> new PathSimulator(job),
+        job.pathCount());
   }
 }

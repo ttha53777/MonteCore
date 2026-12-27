@@ -9,6 +9,7 @@ dependencies {
     implementation(project(":coordinator"))
     implementation(project(":engine"))
     implementation(project(":worker"))
+    implementation(testFixtures(project(":engine")))
     implementation(libs.jmh.core)
     annotationProcessor(libs.jmh.generator)
 }
@@ -27,4 +28,13 @@ tasks.register<JavaExec>("jmh") {
     val results = layout.buildDirectory.dir("results/jmh").get().asFile
     systemProperty("montecore.results", results.path)
     outputs.upToDateWhen { false }
+}
+
+// Example, for 500 portfolios from number 5000: ./gradlew :benchmarks:screeningStudy --args="5000 500"
+tasks.register<JavaExec>("screeningStudy") {
+    group = "verification"
+    description = "Compares pricing some paths with pricing all of them, on random portfolios."
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass = "io.github.ttha53777.montecore.benchmarks.ScreeningStudyMain"
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
 }
