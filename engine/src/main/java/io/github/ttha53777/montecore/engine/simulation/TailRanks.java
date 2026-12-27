@@ -17,7 +17,7 @@ record TailRanks(double tailPaths, int wholeTailPaths, int upper, int lower) {
   private static final double Z_95 = 1.959963984540054;
 
   /** Half the largest array, because {@link WorstPaths} buffers up to twice this many. */
-  private static final int MAX_KEPT_LOSSES = (Integer.MAX_VALUE - 8) / 2;
+  static final int MAX_KEPT_LOSSES = (Integer.MAX_VALUE - 8) / 2;
 
   static TailRanks of(long pathCount, double confidence) {
     if (!(confidence > 0 && confidence < 1)) {

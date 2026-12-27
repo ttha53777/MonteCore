@@ -64,6 +64,31 @@ class WorstOfOptionTest {
     assertEquals(portfolio.currentValue(1) - 500, losses[1], 1e-10);
   }
 
+  /** A is at 0.72 of its reference price after its fall, and B at 1.2. */
+  @Test
+  void valuesTheAssetThatMattersMostByFormula() {
+    double[] returns = {-0.1, 0};
+    for (OptionType type : OptionType.values()) {
+      Portfolio portfolio =
+          new Portfolio(
+              List.of(option(type, 0.5, new Underlying("A", 100, 0.3), underlying("B", 0.2))),
+              MARKET,
+              new PricingSettings(100_000, 1));
+
+      double value = portfolio.singleAssetValue(0, returns, 0.25);
+
+      assertEquals(BlackScholes.value(type, 0.72, 0.9, 0.25, 0.3, 0.02), value, 1e-15);
+      // The pricing error is far smaller than the difference that the second asset makes.
+      double worstOf = (portfolio.currentValue(0) - portfolio.loss(0, returns, 0.25, 0)) / 1000;
+      assertTrue(type == OptionType.PUT ? worstOf > value - 1e-3 : worstOf < value + 1e-3);
+    }
+    assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            new Portfolio(List.of(new LinearPosition("A", 1)))
+                .singleAssetValue(0, new double[1], 0));
+  }
+
   @Test
   void nothingIsLostWhenNothingChanges() {
     assertEquals(0, new StressScenario("Calm", Map.of()).applyTo(portfolio(1)).loss());

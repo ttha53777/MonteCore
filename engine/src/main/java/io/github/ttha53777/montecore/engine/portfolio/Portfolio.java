@@ -1,6 +1,7 @@
 package io.github.ttha53777.montecore.engine.portfolio;
 
 import io.github.ttha53777.montecore.engine.pricing.BlackScholes;
+import io.github.ttha53777.montecore.engine.pricing.OptionType;
 import io.github.ttha53777.montecore.engine.pricing.WorstOfPricer;
 import java.util.List;
 import java.util.Map;
@@ -264,11 +265,44 @@ public final class Portfolio {
   public void computeLosses(
       double[] returns, double elapsedYears, double volatilityChange, double[] losses) {
     for (int i = 0; i < losses.length; i++) {
-      // Subtracting a linear position's gain from zero avoids reporting -0.0.
-      losses[i] =
-          positions.get(i) instanceof LinearPosition
-              ? 0 - currentValues[i] * returns[assetIndexes[i][0]]
-              : currentValues[i] - optionValue(i, returns, elapsedYears, volatilityChange);
+      losses[i] = loss(i, returns, elapsedYears, volatilityChange);
     }
+  }
+
+  /** Returns one position's loss, as {@link #computeLosses} does for all of them. */
+  public double loss(int position, double[] returns, double elapsedYears, double volatilityChange) {
+    // Subtracting a linear position's gain from zero avoids reporting -0.0.
+    return positions.get(position) instanceof LinearPosition
+        ? 0 - currentValues[position] * returns[assetIndexes[position][0]]
+        : currentValues[position] - optionValue(position, returns, elapsedYears, volatilityChange);
+  }
+
+  /**
+   * Values one unit of notional of a worst-of option by formula, as if it depended on only one of
+   * its assets: the one that gives the largest value for a put, or the smallest for a call. A put
+   * on the worst of several assets is worth at least this, and a call at most.
+   *
+   * @param returns the price change of each asset as a fraction, in the order of {@link #assets()}
+   * @throws IllegalArgumentException if the position is not a worst-of option
+   */
+  public double singleAssetValue(int position, double[] returns, double elapsedYears) {
+    if (!(positions.get(position) instanceof WorstOfOption option)) {
+      throw new IllegalArgumentException(positionNames.get(position) + " is not a worst-of option");
+    }
+    boolean put = option.type() == OptionType.PUT;
+    double[] performances = performances(position, option, returns);
+    double extreme = put ? Double.NEGATIVE_INFINITY : Double.POSITIVE_INFINITY;
+    for (int i = 0; i < performances.length; i++) {
+      double value =
+          BlackScholes.value(
+              option.type(),
+              performances[i],
+              option.strike(),
+              option.yearsToExpiry() - elapsedYears,
+              option.underlyings().get(i).impliedVolatility(),
+              market.riskFreeRate());
+      extreme = put ? Math.max(extreme, value) : Math.min(extreme, value);
+    }
+    return extreme;
   }
 }

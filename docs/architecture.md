@@ -128,6 +128,11 @@ Options on the worst of several assets have no general formula. Each price is an
 outcomes, and every price reuses the same random numbers. That is faster and, for differences between prices,
 at least as accurate as new numbers for each price. See the [design](design/options.md).
 
+`LocalRunner` prices them on every path. `ScreenedRunner` first estimates every loss, and then prices only the paths that
+could be among the worst. Its result depends only on the job, like any other, and is the same as `LocalRunner`'s unless an
+estimate was too low by more than a safety margin. That is unlikely but not proven to be impossible. See the
+[design](design/tail-screening.md).
+
 Concentration does use delta, because it describes what a portfolio holds now rather than what it could lose.
 A portfolio whose options are hedged against small moves therefore shows little or no exposure, and can still
 lose heavily in a large move.

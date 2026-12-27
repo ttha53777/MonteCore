@@ -87,7 +87,7 @@ public final class HistoricalSimulation {
             portfolio.computeLosses(returns[(int) period], periodYears, 0, positionLosses);
     WorstPaths worst = WorstPaths.of(outcomes, portfolio.size(), 0, returns.length, ranks.lower());
     return new SimulationResult(
-        portfolio.positionNames(), confidence, ranks, worst, () -> outcomes);
+        portfolio.positionNames(), confidence, ranks, worst, () -> outcomes, returns.length);
   }
 
   /**
