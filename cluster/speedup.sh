@@ -9,6 +9,8 @@
 #   CLUSTERS  numbers of workers to measure ("1 2 4"); empty to use only one machine
 #   ROUNDS    times to repeat everything (3)
 #   KILL      1 to also kill a worker during the long job, on the largest cluster (1)
+#   SCREENED  1 to also time one machine that prices only the paths that could matter (0)
+#   STUDY     random portfolios for the screening study, such as "5000 500"; empty to skip it ("")
 #   JMH       1 to first run every JMH benchmark on one machine (0)
 #   MINUTES   machines delete themselves after this long, even if this script dies (120)
 set -euo pipefail
@@ -18,6 +20,8 @@ TYPE=${TYPE:-c7a.2xlarge}
 CLUSTERS=${CLUSTERS-1 2 4}
 ROUNDS=${ROUNDS:-3}
 KILL=${KILL:-1}
+SCREENED=${SCREENED:-0}
+STUDY=${STUDY:-}
 JMH=${JMH:-0}
 MINUTES=${MINUTES:-120}
 
@@ -141,9 +145,9 @@ run_there() {
 
 # Times every job and adds a line for each run to times.csv.
 measure() {
-  local setup=$1 round=$2 port=$3
+  local setup=$1 round=$2 mode=$3
   echo "Round $round: $setup"
-  run_there "$coordinator" "java -cp \"lib/*\" $PACKAGE.benchmarks.SpeedupMain $port"
+  run_there "$coordinator" "java -cp \"lib/*\" $PACKAGE.benchmarks.SpeedupMain $mode"
   retry remote "$coordinator" cat out > "$temp/out"
   sed "s/^/$setup,$round,/" "$temp/out" | tee -a "$results/times.csv"
 }
@@ -182,6 +186,7 @@ fi
 echo "setup,round,job,seconds,digest" > "$results/times.csv"
 for round in $(seq "$ROUNDS"); do
   measure "1 machine" "$round" ""
+  if [[ "$SCREENED" == 1 ]]; then measure "1 machine screened" "$round" screened; fi
   for workers in $CLUSTERS; do
     start_workers "$workers"
     measure "$workers workers" "$round" "$PORT"
@@ -197,6 +202,12 @@ for round in $(seq "$ROUNDS"); do
     stop_workers
   fi
 done
+
+if [[ -n "$STUDY" ]]; then
+  echo "Running the screening study"
+  run_there "$coordinator" "java -cp \"lib/*\" $PACKAGE.benchmarks.ScreeningStudyMain $STUDY"
+  retry remote "$coordinator" cat out | tee "$results/study.txt"
+fi
 
 different=$(tail -n +2 "$results/times.csv" | cut -d, -f3,5 | sort -u | cut -d, -f1 | uniq -d)
 [[ -z "$different" ]] || { echo "FAILED: results differ for $different" >&2; exit 1; }

@@ -2,6 +2,7 @@ package io.github.ttha53777.montecore.benchmarks;
 
 import io.github.ttha53777.montecore.coordinator.ClusterRunner;
 import io.github.ttha53777.montecore.engine.simulation.LocalRunner;
+import io.github.ttha53777.montecore.engine.simulation.ScreenedRunner;
 import io.github.ttha53777.montecore.engine.simulation.SimulationJob;
 import io.github.ttha53777.montecore.engine.simulation.SimulationResult;
 import java.io.IOException;
@@ -39,29 +40,42 @@ public final class SpeedupMain {
     }
   }
 
+  /** A way to run a job. */
+  private interface Runner {
+    SimulationResult run(SimulationJob job) throws IOException, InterruptedException;
+  }
+
   private SpeedupMain() {}
 
-  /** Expects the port where workers connect, or nothing to use this machine's threads. */
+  /**
+   * Expects the port where workers connect, or nothing to use this machine's threads, or {@code
+   * screened} to use them to price only the paths that could be among the worst.
+   */
   public static void main(String[] args) throws IOException, InterruptedException {
-    InetSocketAddress address =
-        args.length == 0 ? null : new InetSocketAddress(Integer.parseInt(args[0]));
+    Runner runner = runner(args);
     for (Workload workload : Workload.values()) {
       for (int i = 0; i < workload.warmups; i++) {
-        SimulationResult unused = run(workload.job, address);
+        SimulationResult unused = runner.run(workload.job);
       }
       System.err.println("Measuring " + workload);
       for (int i = 0; i < workload.runs; i++) {
         long start = System.nanoTime();
-        SimulationResult result = run(workload.job, address);
+        SimulationResult result = runner.run(workload.job);
         double seconds = (System.nanoTime() - start) / 1e9;
         System.out.printf("%s,%.3f,%s%n", workload, seconds, digest(result));
       }
     }
   }
 
-  private static SimulationResult run(SimulationJob job, InetSocketAddress address)
-      throws IOException, InterruptedException {
-    return address == null ? LocalRunner.run(job, THREADS) : ClusterRunner.run(job, address);
+  private static Runner runner(String[] args) {
+    if (args.length == 0) {
+      return job -> LocalRunner.run(job, THREADS);
+    }
+    if (args[0].equals("screened")) {
+      return job -> ScreenedRunner.run(job, THREADS);
+    }
+    InetSocketAddress address = new InetSocketAddress(Integer.parseInt(args[0]));
+    return job -> ClusterRunner.run(job, address);
   }
 
   /** Text holds every bit of a number, because Java prints enough digits to tell it from others. */
