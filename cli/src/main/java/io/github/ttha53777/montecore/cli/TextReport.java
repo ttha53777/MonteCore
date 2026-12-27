@@ -59,6 +59,11 @@ final class TextReport {
         analysis.historical().risk().isPresent()
             ? "  All assume that the future is like these prices. The model also understates extreme losses.\n"
             : "  This assumes that the future is like these prices, and understates extreme losses.\n");
+    if (analysis.currentVolatility().risk().isPresent() && analysis.daysToNextDate() > 1) {
+      out.format(
+          "  Only the estimate at current volatility allows for the %d days until the next prices, on %s.\n",
+          analysis.daysToNextDate(), analysis.nextDate());
+    }
     if (days > 1) {
       out.format(
           "  Tests on real prices suggest that losses over several days are understated further.\n");

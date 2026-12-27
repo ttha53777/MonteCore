@@ -11,6 +11,7 @@ import io.github.ttha53777.montecore.engine.portfolio.Market;
 import io.github.ttha53777.montecore.engine.portfolio.Portfolio;
 import io.github.ttha53777.montecore.engine.pricing.BlackScholes;
 import io.github.ttha53777.montecore.engine.pricing.OptionType;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -22,6 +23,7 @@ import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class HistoricalSimulationTest {
@@ -132,6 +134,53 @@ class HistoricalSimulationTest {
     assertEquals(threePercent, adjusted.risk().valueAtRisk(), 0.05);
   }
 
+  /** Every past change then counts as 1% before a weekday, and as 3% before a weekend. */
+  @ParameterizedTest
+  @CsvSource({"1, 0.01", "3, 0.03", "4, 0.03"})
+  void aBreakIsExpectedToBeLikePastBreaks(int days, double size) throws InterruptedException {
+    PriceHistory history = weekdays(60);
+    Portfolio stock = new Portfolio(List.of(new LinearPosition("STOCK", 1000)));
+    LocalDate next = history.dates().get(history.dates().size() - 1).plusDays(days);
+
+    RiskReport risk =
+        HistoricalSimulation.runAtCurrentVolatility(stock, history, next, 252, 0.95).risk();
+
+    assertEquals(1000 * -StrictMath.expm1(-size), risk.valueAtRisk(), 1e-9);
+    assertEquals(1000 * -StrictMath.expm1(-size), risk.expectedShortfall(), 1e-9);
+  }
+
+  /** 51 weeks have 50 weekends between them, and 50 weeks have 49. */
+  @Test
+  void fewBreaksAreNotCompared() throws InterruptedException {
+    Portfolio stock = new Portfolio(List.of(new LinearPosition("STOCK", 1000)));
+    for (int weeks : new int[] {50, 51}) {
+      PriceHistory history = weekdays(weeks);
+      LocalDate friday = history.dates().get(history.dates().size() - 1);
+
+      double weekday =
+          HistoricalSimulation.runAtCurrentVolatility(stock, history, friday.plusDays(1), 252, 0.9)
+              .risk()
+              .expectedShortfall();
+      double weekend =
+          HistoricalSimulation.runAtCurrentVolatility(stock, history, friday.plusDays(3), 252, 0.9)
+              .risk()
+              .expectedShortfall();
+
+      assertEquals(weeks == 51, weekend > weekday);
+    }
+  }
+
+  @Test
+  void theNextDateMustBeLater() {
+    PriceHistory history = weekdays(60);
+    Portfolio stock = new Portfolio(List.of(new LinearPosition("STOCK", 1000)));
+    LocalDate last = history.dates().get(history.dates().size() - 1);
+
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> HistoricalSimulation.runAtCurrentVolatility(stock, history, last, 252, 0.95));
+  }
+
   /** Without a limit, a 1% fall after a long pause would count as a fall of nearly 100%. */
   @Test
   void movesAfterAPauseAreNotScaledWithoutLimit() throws InterruptedException {
@@ -167,18 +216,44 @@ class HistoricalSimulationTest {
 
     assertEquals(HistoricalSimulation.minimumPeriods(confidence) + 50, needed);
     SimulationResult unused =
-        HistoricalSimulation.runAtCurrentVolatility(stock, history(prices), 252, confidence);
+        HistoricalSimulation.runAtCurrentVolatility(
+            stock, history(prices), dayAfter(history(prices)), 252, confidence);
     for (int periods : new int[] {needed - 1, 50, 1}) {
       PriceHistory shorter = history(Arrays.copyOf(prices, periods + 1));
       assertThrows(
           IllegalArgumentException.class,
-          () -> HistoricalSimulation.runAtCurrentVolatility(stock, shorter, 252, confidence));
+          () ->
+              HistoricalSimulation.runAtCurrentVolatility(
+                  stock, shorter, dayAfter(shorter), 252, confidence));
     }
   }
 
   private static SimulationResult atCurrentVolatility(double[] prices) {
     Portfolio stock = new Portfolio(List.of(new LinearPosition("STOCK", 1000)));
-    return HistoricalSimulation.runAtCurrentVolatility(stock, history(prices), 252, 0.95);
+    PriceHistory history = history(prices);
+    return HistoricalSimulation.runAtCurrentVolatility(
+        stock, history, dayAfter(history), 252, 0.95);
+  }
+
+  private static LocalDate dayAfter(PriceHistory history) {
+    return history.dates().get(history.dates().size() - 1).plusDays(1);
+  }
+
+  /** Prices on weekdays move by 1% a day, and by 3% over each weekend, down and up in turn. */
+  private static PriceHistory weekdays(int weeks) {
+    List<LocalDate> dates = new ArrayList<>();
+    List<double[]> prices = new ArrayList<>();
+    double price = 100;
+    for (int day = 0; day < 7 * weeks; day++) {
+      LocalDate date = LocalDate.of(2024, 1, 1).plusDays(day); // A Monday.
+      if (date.getDayOfWeek().getValue() <= 5) {
+        double size = date.getDayOfWeek() == DayOfWeek.MONDAY ? 0.03 : 0.01;
+        price *= StrictMath.exp(dates.size() % 2 == 0 ? size : -size);
+        dates.add(date);
+        prices.add(new double[] {price});
+      }
+    }
+    return new PriceHistory(List.of("STOCK"), dates, prices.toArray(double[][]::new));
   }
 
   private static PriceHistory history(double[] prices) {

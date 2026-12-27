@@ -67,7 +67,7 @@ Portfolio on 2025-10-01, from 1,500 daily price changes since 2020-01-01
 
 Loss over 1 day, at 99% confidence        Value at risk    Expected shortfall
   Past price changes                              6,104         9,448 ± 1,594
-  Past price changes at current volatility        5,828         7,714 ± 1,024
+  Past price changes at current volatility        5,798           7,467 ± 830
   Normal model fitted to the same prices          6,007            6,873 ± 12
   All assume that the future is like these prices. The model also understates extreme losses.
   Implied volatility is held constant, which understates the risk of sold options.
@@ -91,8 +91,9 @@ it.
 **The three methods answer different questions.** The first treats every past day alike. The second scales past changes
 to how volatile each asset is now, so it rises in turbulent markets and falls in calm ones, as here. In
 [tests on 93 years of prices](docs/backtest.md), it was the most reliable guide to the next day.
-Calm can end quickly, so do not rely on it alone. The third has the least random error, but the tests found that it
-understates large losses.
+It is also the only one that allows for weekends, so on a Friday the other two are usually too low. No method expects
+public holidays. Calm can end quickly, so do not rely on it alone. The third has the least random error, but the tests
+found that it understates large losses.
 
 ### Files
 
