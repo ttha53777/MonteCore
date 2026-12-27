@@ -154,8 +154,39 @@ The same long job took 81.1 seconds (81.1–81.2, 3 runs) on one `c7a.2xlarge`, 
 cores between them took 84.6, which is 4% longer. A cluster is therefore worth its extra machine and setup only when
 one machine with enough cores is not available.
 
+## Pricing only the paths that matter
+
+`ScreenedRunner` prices worst-of options only on paths that [could be among the worst](design/tail-screening.md). Measured
+on 27 December 2026 on one AWS `c7a.2xlarge` with nothing else running: 8 physical cores of an AMD EPYC 9R14, Amazon Linux
+2023, and Corretto 21.0.13.1+2, with the code as of the commit that added this measurement to `cluster/speedup.sh`.
+
+Times are in seconds: the median, with the range in brackets. The long job ran 3 times each way and the others 15 times,
+over three rounds with new JVMs in each. They do not include contributions, which price the worst paths once more.
+
+| Job | Every path | Screened | Speedup |
+|---|---:|---:|---:|
+| 1 million paths, 50 worst-of options | 81.36 (81.27–81.53) | 4.68 (4.67–4.69) | **17** |
+| 20,000 paths, 50 worst-of options | 1.63 (1.62–1.67) | 0.40 (0.40–0.42) | **4.1** |
+| 1 million paths, no options | 0.06 (0.05–0.06) | 0.06 (0.05–0.06) | none |
+
+Every run of a job gave bit-identical risk and contributions, screened or not. So did all 500 portfolios of a
+[separate study](design/tail-screening.md#result-of-the-test).
+
+**Limits.** Both jobs with options use the same portfolio of sold puts, which is easy to estimate. Others need more paths
+priced, and so gain less. Small jobs gain less because 3,000 extra paths are priced for any job.
+
+To repeat this and the study, sign in with the AWS CLI and run the command below. **It rents a machine.** This took 12
+minutes and cost about ten cents.
+
+```sh
+./gradlew installDist
+AWS_REGION=us-east-1 CLUSTERS="" SCREENED=1 STUDY="5000 500" cluster/speedup.sh build/screening
+```
+
 ## Findings
 
+- **Pricing fewer paths helped far more than adding machines.** It made the long job 17 times faster on one machine with 8
+  cores. Four workers with 8 cores between them were no faster than that machine was before.
 - **Four workers ran the long job 3.9 times faster than one machine.** One worker was 2% slower than no cluster, which
   is what distribution costs on a job of this length.
 - **A cluster made the simple job about twice as slow**, even with four workers.
